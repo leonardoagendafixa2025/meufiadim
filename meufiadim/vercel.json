@@ -7,6 +7,10 @@
     {
       "path": "/api/fiado/cron",
       "schedule": "0 12 * * *"
+    },
+    {
+      "path": "/api/health",
+      "schedule": "0 15 * * *"
     }
   ]
 }

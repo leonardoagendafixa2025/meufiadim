@@ -635,6 +635,14 @@ cron.schedule("0 9 * * *", async () => {
   }
 });
 
+// Keep-alive silencioso diário (03h) para evitar pausa por inatividade no Supabase Free
+cron.schedule("0 3 * * *", async () => {
+  if (!supabase) return;
+  try {
+    await supabase.from("stores").select("id").limit(1);
+  } catch {}
+});
+
 // Listener em todas as portas prováveis para compatibilidade total com o Railway
 const ports = Array.from(new Set([MAIN_PORT, 8080, 3001]));
 ports.forEach((port) => {
