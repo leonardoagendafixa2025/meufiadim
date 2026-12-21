@@ -401,7 +401,7 @@ async function sendChargeMessages(phone, text, pixCode) {
 }
 
 app.get("/status", (req, res) => {
-  res.json({ connected: isConnected, hasQR: !!latestQR, build: "2026-12-21-v2" });
+  res.json({ connected: isConnected, hasQR: !!latestQR, build: "2026-12-21-v3-baileys7" });
 });
 
 app.get("/api/qr-json", async (req, res) => {
