@@ -358,27 +358,30 @@ async function sendChargeMessages(phone, text, pixCode) {
 
   let targetJid = null;
   for (const candidate of candidates) {
-    const res = await sock.onWhatsApp(candidate);
-    const first = Array.isArray(res) ? res[0] : res;
-    if (first?.exists && first?.jid) {
-      targetJid = first.jid;
-      break;
+    try {
+      const res = await sock.onWhatsApp(candidate);
+      const first = Array.isArray(res) ? res[0] : res;
+      if (first?.exists && first?.jid) {
+        targetJid = first.jid;
+        break;
+      }
+    } catch (err) {
+      console.warn(`⚠️ onWhatsApp falhou para ${candidate}:`, err?.message || err);
     }
+  }
+
+  // Fallback direto para o JID padrão caso onWhatsApp retorne bad-request
+  if (!targetJid && formatted.length >= 12) {
+    targetJid = `${formatted}@s.whatsapp.net`;
   }
 
   if (!targetJid) throw new Error("Número não encontrado no WhatsApp");
 
-  // Garante sessão Signal atualizada com o destinatário E com o próprio aparelho principal (DSM)
+  // Garante sessão Signal atualizada com o destinatário (sem quebrar o envio se falhar)
   try {
-    const jidsToAssert = [targetJid];
-    const ownRaw = sock?.user?.id;
-    if (ownRaw) {
-      const ownBase = `${ownRaw.split(":")[0].split("@")[0]}@s.whatsapp.net`;
-      jidsToAssert.push(ownBase);
-    }
     const lastAssert = assertedJidsAt.get(targetJid) || 0;
     const forceAssert = Date.now() - lastAssert > 30 * 60 * 1000;
-    await sock.assertSessions(jidsToAssert, forceAssert);
+    await sock.assertSessions([targetJid], forceAssert);
     assertedJidsAt.set(targetJid, Date.now());
   } catch (e) {
     console.warn("⚠️ Aviso ao sincronizar sessão Signal:", e?.message || e);
