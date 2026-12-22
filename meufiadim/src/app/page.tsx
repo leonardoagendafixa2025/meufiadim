@@ -168,6 +168,51 @@ export default function LandingPage() {
 
       <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-8 sm:pt-12 pb-24 space-y-20 sm:space-y-28">
         {/* ========================================================================= */}
+        {/* DUAS ENTRADAS NO TOPO: QUERO COMPRAR / QUERO VENDER                       */}
+        {/* ========================================================================= */}
+        <section className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
+          <a
+            href="#lojas"
+            className="group bg-white hover:bg-emerald-50/40 rounded-3xl p-5 sm:p-6 border border-emerald-200/80 shadow-sm shadow-emerald-600/5 hover:shadow-md transition flex items-center justify-between gap-4 active:scale-[0.99]"
+          >
+            <div className="flex items-center gap-4 min-w-0">
+              <div className="w-12 h-12 rounded-2xl bg-[#059669] text-white flex items-center justify-center shrink-0 shadow-md shadow-emerald-600/25">
+                <ShoppingBag className="w-6 h-6" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-lg font-extrabold text-slate-900 group-hover:text-emerald-700 transition">
+                  Quero comprar
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-500 truncate">
+                  Busque lojas perto de você pelo CEP
+                </p>
+              </div>
+            </div>
+            <ArrowRight className="w-5 h-5 text-[#059669] shrink-0 transition-transform group-hover:translate-x-1" />
+          </a>
+
+          <Link
+            href="/login"
+            className="group bg-slate-900 hover:bg-slate-800 rounded-3xl p-5 sm:p-6 border border-slate-800 shadow-sm hover:shadow-md transition flex items-center justify-between gap-4 active:scale-[0.99]"
+          >
+            <div className="flex items-center gap-4 min-w-0">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-400/20">
+                <Sparkles className="w-6 h-6" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-lg font-extrabold text-white">
+                  Quero vender
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-300 truncate">
+                  Crie sua loja grátis e controle o fiado
+                </p>
+              </div>
+            </div>
+            <ArrowRight className="w-5 h-5 text-emerald-400 shrink-0 transition-transform group-hover:translate-x-1" />
+          </Link>
+        </section>
+
+        {/* ========================================================================= */}
         {/* ENCONTRE LOJAS PERTO DE VOCÊ (ESTILO IFOOD)                              */}
         {/* ========================================================================= */}
         <NearbyStoresSection />

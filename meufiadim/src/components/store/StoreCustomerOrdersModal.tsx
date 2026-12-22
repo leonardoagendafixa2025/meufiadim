@@ -36,6 +36,7 @@ import {
   type LoyaltyConfig,
 } from "@/lib/store-features";
 import type { CustomerUser } from "./StoreCustomerAuthModal";
+import { MyFiadoPanel } from "./MyFiadoPanel";
 
 interface Sale {
   id: string;
@@ -92,7 +93,7 @@ export function StoreCustomerOrdersModal({
   const [loyaltyPoints, setLoyaltyPoints] = useState(0);
   const [loyaltyConfig, setLoyaltyConfig] = useState<LoyaltyConfig | null>(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<"compras" | "encomendas">("compras");
+  const [activeTab, setActiveTab] = useState<"compras" | "fiado" | "encomendas">("compras");
   const [error, setError] = useState<string | null>(null);
   const [pushSupported, setPushSupported] = useState(false);
   const [pushActive, setPushActive] = useState(false);
@@ -408,7 +409,17 @@ export function StoreCustomerOrdersModal({
                     : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-300"
                 }`}
               >
-                Pedidos ao Vivo ({sales.length})
+                Pedidos ({sales.length})
+              </button>
+              <button
+                onClick={() => setActiveTab("fiado")}
+                className={`px-3 py-1.5 text-xs font-black rounded-xl transition-all ${
+                  activeTab === "fiado"
+                    ? "bg-[#059669] text-white shadow-xs"
+                    : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-300"
+                }`}
+              >
+                Meu fiado
               </button>
               <button
                 onClick={() => setActiveTab("encomendas")}
@@ -464,7 +475,14 @@ export function StoreCustomerOrdersModal({
 
         {/* LISTAGEM DE ITENS */}
         <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-3">
-          {loading ? (
+          {activeTab === "fiado" ? (
+            <MyFiadoPanel
+              storeId={storeId}
+              customerId={customer.id}
+              customerPhone={customer.phone}
+              brandColor={brandColor}
+            />
+          ) : loading ? (
             <div className="py-12 flex flex-col items-center justify-center text-center">
               <Loader2 className="w-8 h-8 animate-spin text-emerald-600 mb-2" />
               <p className="text-xs font-bold text-slate-400">

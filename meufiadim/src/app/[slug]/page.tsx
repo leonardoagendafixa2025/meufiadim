@@ -162,6 +162,7 @@ export default function TenantStorePage() {
   // Carrinho e Checkout
   const [cart, setCart] = useState<{ product: Product; qty: number }[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
+  const [repeatWarnings, setRepeatWarnings] = useState<string[]>([]);
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [selectedNeighborhood, setSelectedNeighborhood] = useState<string>("");
@@ -1527,6 +1528,28 @@ export default function TenantStorePage() {
             </div>
 
             <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+              {repeatWarnings.length > 0 && (
+                <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-black flex items-center gap-1.5">
+                      <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                      Revise seu pedido antes de enviar:
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setRepeatWarnings([])}
+                      className="text-[11px] font-bold underline"
+                    >
+                      Entendi
+                    </button>
+                  </div>
+                  <ul className="list-disc list-inside space-y-0.5 text-[11px]">
+                    {repeatWarnings.map((w, idx) => (
+                      <li key={idx}>{w}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               {/* Lista de Itens no Carrinho */}
               <div className="space-y-2.5">
                 {cart.length === 0 ? (
@@ -2051,7 +2074,9 @@ export default function TenantStorePage() {
               return;
             }
             const nextCart: { product: Product; qty: number }[] = [];
+            const warnings: string[] = [];
             for (const oldItem of oldItems || []) {
+              const label = oldItem.name || "Produto";
               let found = oldItem.id
                 ? products.find((p) => p.id === oldItem.id)
                 : undefined;
@@ -2059,21 +2084,46 @@ export default function TenantStorePage() {
                 const q = String(oldItem.name).toLowerCase().trim();
                 found = products.find((p) => p.name.toLowerCase() === q);
               }
-              if (found && Number(found.stock || 0) > 0) {
-                const qty = Math.min(
-                  Math.max(1, Number(oldItem.qty || 1)),
-                  found.stock || 99
-                );
-                nextCart.push({ product: found, qty });
+              if (!found) {
+                warnings.push(`"${label}" não está mais disponível no cardápio.`);
+                continue;
               }
+              const currentStock = Number(found.stock || 0);
+              if (currentStock <= 0) {
+                warnings.push(`"${found.name}" está esgotado no momento.`);
+                continue;
+              }
+              const requestedQty = Math.max(1, Number(oldItem.qty || 1));
+              const finalQty = Math.min(requestedQty, currentStock);
+              if (finalQty < requestedQty) {
+                warnings.push(
+                  `"${found.name}": ajustado de ${requestedQty}x para ${finalQty}x (estoque atual).`
+                );
+              }
+              if (
+                oldItem.price !== undefined &&
+                Math.abs(Number(oldItem.price) - Number(found.price)) > 0.009
+              ) {
+                warnings.push(
+                  `"${found.name}" mudou de ${formatBRL(Number(oldItem.price))} para ${formatBRL(
+                    Number(found.price)
+                  )}.`
+                );
+              }
+              nextCart.push({ product: found, qty: finalQty });
             }
             if (nextCart.length === 0) {
               showToast("Os itens deste pedido estão indisponíveis no momento.");
               return;
             }
+            setRepeatWarnings(warnings);
             setCart(nextCart);
             setCartOpen(true);
-            showToast("Itens do pedido anterior colocados na sacola!");
+            showToast(
+              warnings.length > 0
+                ? "Pedido carregado — confira as alterações na sacola!"
+                : "Itens do pedido anterior colocados na sacola!"
+            );
           }}
         />
       )}
