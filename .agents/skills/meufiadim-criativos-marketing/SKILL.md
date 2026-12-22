@@ -25,4 +25,4 @@ description: Identidade visual, paleta, tom de voz, promessas e padrões de copy
   2. Rastreamento ao vivo estilo delivery (*Recebido → Em Preparo → Saiu p/ Entrega*).
   3. Vendedor IA na vitrine e Assistente no WhatsApp.
   4. Cupons de desconto, cartão fidelidade e controle de estoque baixo.
-- **Link oficial atual:** `meufiadimdigital.vercel.app` (ou domínio `.com.br` quando configurado). Suporte oficial: `(31) 99330-5095`.
+- **Link oficial atual:** `meufiadimdigital.vercel.app` (ou domínio `.com.br` quando configurado). Suporte oficial: `(31) 9013-7999`.

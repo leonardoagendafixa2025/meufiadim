@@ -9,7 +9,7 @@ description: Regras oficiais de arquitetura, segurança multi-tenant, cobrança,
 - **Frontend & APIs (Next.js 15 App Router):** rodando 100% online na **Vercel** (projeto principal `meufiadim-vlqw` → `https://meufiadimdigital.vercel.app`).
 - **Bot WhatsApp (`meufiadim-zap`, Express + Baileys):** rodando 100% online no **Railway** (`https://meufiadim-production.up.railway.app`).
 - **Nunca usar `meufiadim.com` hardcoded:** utilize resolução dinâmica por request/origem e fallback oficial `https://meufiadimdigital.vercel.app` enquanto o `.com.br` não estiver ativo.
-- **WhatsApp Oficial de Suporte:** `31993305095` (`https://wa.me/5531993305095`).
+- **WhatsApp Oficial de Suporte:** `3190137999` (`https://wa.me/553190137999`).
 
 ## 2. Segurança Multi-Tenant & Anti-IDOR
 - Toda leitura e escrita de dados da loja (`products`, `customers`, `sales`, `encomendas`, `store_coupons`, `fiado_notifications`) **DEVE filtrar explicitamente por `store_id`**.

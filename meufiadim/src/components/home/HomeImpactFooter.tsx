@@ -37,7 +37,7 @@ export function HomeImpactFooter() {
             </Link>
 
             <a
-              href="https://wa.me/5531993305095"
+              href="https://wa.me/553190137999"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 px-5 py-3.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white font-extrabold text-xs uppercase tracking-wider transition"
