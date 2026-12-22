@@ -76,6 +76,7 @@ import { StoreAiSkillsCard } from "@/components/admin/StoreAiSkillsCard";
 import { StoreDirectoryCard } from "@/components/admin/StoreDirectoryCard";
 import { StoreHoursCard } from "@/components/admin/StoreHoursCard";
 import { StoreTeamCard } from "@/components/admin/StoreTeamCard";
+import { StorePaymentsCard } from "@/components/admin/StorePaymentsCard";
 import { DormantCustomersCard } from "@/components/admin/DormantCustomersCard";
 import { playOrderBellChime } from "@/lib/push-client";
 
@@ -2016,6 +2017,7 @@ export default function AdminDashboardPage() {
 
         {tab === "fatura" && (
           <div className="space-y-4">
+            <StorePaymentsCard />
             {/* Card Fatura Atual */}
             <div className="bg-white rounded-[32px] p-6 sm:p-7 border border-slate-200/70 shadow-sm shadow-slate-200/50 hover:shadow-md transition-all space-y-4">
               <div className="flex items-start justify-between gap-4">

@@ -5,6 +5,10 @@ import { generatePixCopiaECola } from "@/lib/pix";
 import { sendWebPushToStoreTarget } from "@/lib/web-push";
 import { evaluateStoreOpenStatus } from "@/lib/store-hours";
 import {
+  createMerchantCheckoutLink,
+  getStoreInfinitePayConfig,
+} from "@/lib/store-infinitepay";
+import {
   DEFAULT_LOYALTY_CONFIG,
   computeOrderDiscounts,
   type LoyaltyConfig,
@@ -78,6 +82,7 @@ export type CreateCustomerOrderResult =
       discountTotal: number;
       loyaltyPoints: number;
       pixCopiaECola: string | null;
+      infinitePayCheckoutUrl?: string | null;
       merchantNotified: boolean;
       customerNotified: boolean;
       merchantPushSent: number;
@@ -475,10 +480,42 @@ export async function createCustomerOrderCore(
       .eq("code", discountCalc.appliedCouponCode);
   }
 
-  // 9. Gerar Pix Copia e Cola se pagamento Pix e loja tiver chave
+  // 9. Gerar link InfinitePay da PRÓPRIA LOJA (se tag ativa) OU manter Pix Copia e Cola
   const isPix = String(paymentMethod).toLowerCase().includes("pix");
+  const isFiadoMethod = String(paymentMethod).toLowerCase().includes("fiado");
+  const storeIpCfg = getStoreInfinitePayConfig(store, ownerMeta);
+  let infinitePayCheckoutUrl: string | null = null;
+
+  if (!isFiadoMethod && storeIpCfg.enabled && storeIpCfg.handle && parsedTotal >= 1) {
+    const orderNsu = `MFSTORE-ORD-${String(saleRecord.id).replace(/-/g, "").slice(0, 12).toUpperCase()}-${Date.now()}`;
+    const amountCents = Math.round(parsedTotal * 100);
+    const linkRes = await createMerchantCheckoutLink({
+      handle: storeIpCfg.handle,
+      orderNsu,
+      description: `Pedido ${store.name} — #${String(saleRecord.id).slice(0, 8)}`,
+      amountCents,
+    });
+    if (linkRes.ok) {
+      infinitePayCheckoutUrl = linkRes.checkoutUrl;
+      try {
+        await supabase.from("store_payment_links").insert({
+          store_id: store.id,
+          kind: "order",
+          order_id: saleRecord.id,
+          customer_id: customer.id,
+          handle_used: storeIpCfg.handle,
+          order_nsu: orderNsu,
+          invoice_slug: linkRes.invoiceSlug,
+          checkout_url: linkRes.checkoutUrl,
+          amount_cents: amountCents,
+          status: "pending",
+        });
+      } catch {}
+    }
+  }
+
   const pixCopiaECola =
-    isPix && store.pix_key && parsedTotal > 0
+    !infinitePayCheckoutUrl && isPix && store.pix_key && parsedTotal > 0
       ? generatePixCopiaECola({
           pixKey: store.pix_key,
           merchantName: store.name || "MEUFIADIM",
@@ -648,6 +685,7 @@ export async function createCustomerOrderCore(
     discountTotal: discountCalc.totalDiscount,
     loyaltyPoints: nextPoints,
     pixCopiaECola,
+    infinitePayCheckoutUrl,
     merchantNotified,
     customerNotified,
     merchantPushSent: pushResult.sent,

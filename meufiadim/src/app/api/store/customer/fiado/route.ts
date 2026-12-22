@@ -2,6 +2,11 @@ import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/encomendas";
 import { cleanPhone } from "@/lib/customer-auth";
 import { generatePixCopiaECola } from "@/lib/pix";
+import {
+  createMerchantCheckoutLink,
+  getStoreInfinitePayConfig,
+} from "@/lib/store-infinitepay";
+import { getAppPublicBaseUrl } from "@/lib/order-service";
 
 export const dynamic = "force-dynamic";
 
@@ -145,16 +150,24 @@ export async function POST(req: Request) {
     const supabase = getSupabaseAdmin();
     const { data: store } = await supabase
       .from("stores")
-      .select("id, owner_id, name, pix_key, pix_city")
+      .select("*")
       .eq("id", storeId)
       .maybeSingle();
 
     if (!store) {
       return NextResponse.json({ error: "Loja não encontrada." }, { status: 404 });
     }
-    if (!store.pix_key) {
+
+    let ownerMeta: Record<string, any> = {};
+    if (store.owner_id) {
+      const { data: ownerData } = await supabase.auth.admin.getUserById(store.owner_id);
+      ownerMeta = ownerData?.user?.user_metadata || {};
+    }
+    const storeIpCfg = getStoreInfinitePayConfig(store, ownerMeta);
+
+    if (!store.pix_key && !storeIpCfg.enabled) {
       return NextResponse.json(
-        { error: "Esta loja ainda não cadastrou chave Pix. Combine o pagamento direto com o lojista." },
+        { error: "Esta loja ainda não cadastrou chave Pix nem InfiniteTag. Combine o pagamento direto com o lojista." },
         { status: 400 }
       );
     }
@@ -183,20 +196,54 @@ export async function POST(req: Request) {
 
     const payAmount = Number(Math.min(rawAmount, currentBalance).toFixed(2));
     const paymentId = crypto.randomUUID();
-    const pixCode = generatePixCopiaECola({
-      pixKey: store.pix_key,
-      merchantName: store.name || "MEUFIADIM",
-      merchantCity: store.pix_city || "BRASIL",
-      amount: payAmount,
-      txid: `FD${paymentId.replace(/-/g, "").slice(0, 12).toUpperCase()}`,
-    });
+    let checkoutUrl: string | null = null;
+    let pixCode: string | null = null;
+
+    if (storeIpCfg.enabled && storeIpCfg.handle && payAmount >= 1) {
+      const orderNsu = `MFSTORE-FIADO-${paymentId.replace(/-/g, "").slice(0, 12).toUpperCase()}-${Date.now()}`;
+      const amountCents = Math.round(payAmount * 100);
+      const linkRes = await createMerchantCheckoutLink({
+        handle: storeIpCfg.handle,
+        orderNsu,
+        description: `Pagamento de Fiado — ${store.name}`,
+        amountCents,
+        baseUrl: getAppPublicBaseUrl(req),
+      });
+      if (linkRes.ok) {
+        checkoutUrl = linkRes.checkoutUrl;
+        try {
+          await supabase.from("store_payment_links").insert({
+            store_id: storeId,
+            kind: "fiado",
+            fiado_payment_id: paymentId,
+            customer_id: customer.id,
+            handle_used: storeIpCfg.handle,
+            order_nsu: orderNsu,
+            invoice_slug: linkRes.invoiceSlug,
+            checkout_url: linkRes.checkoutUrl,
+            amount_cents: amountCents,
+            status: "pending",
+          });
+        } catch {}
+      }
+    }
+
+    if (!checkoutUrl && store.pix_key) {
+      pixCode = generatePixCopiaECola({
+        pixKey: store.pix_key,
+        merchantName: store.name || "MEUFIADIM",
+        merchantCity: store.pix_city || "BRASIL",
+        amount: payAmount,
+        txid: `FD${paymentId.replace(/-/g, "").slice(0, 12).toUpperCase()}`,
+      });
+    }
 
     const record: FiadoPaymentRequest = {
       id: paymentId,
       store_id: storeId,
       customer_id: customer.id,
       amount: payAmount,
-      method: "Pix",
+      method: checkoutUrl ? "InfinitePay" : "Pix",
       pix_code: pixCode,
       status: "pending",
       created_at: new Date().toISOString(),
@@ -227,8 +274,10 @@ export async function POST(req: Request) {
       ok: true,
       payment: record,
       pixCode,
-      message:
-        "Pix gerado! Assim que você pagar, o saldo será atualizado quando o lojista confirmar o recebimento.",
+      checkoutUrl,
+      message: checkoutUrl
+        ? "Link InfinitePay gerado! Assim que confirmado na InfinitePay, o saldo será atualizado."
+        : "Pix gerado! Assim que você pagar, o saldo será atualizado quando o lojista confirmar o recebimento.",
     });
   } catch (err: any) {
     return NextResponse.json(

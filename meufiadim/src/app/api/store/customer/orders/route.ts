@@ -169,6 +169,7 @@ export async function POST(req: Request) {
       finalTotal: result.finalTotal,
       loyaltyPoints: result.loyaltyPoints,
       pixCopiaECola: result.pixCopiaECola,
+      infinitePayCheckoutUrl: result.infinitePayCheckoutUrl || null,
       merchantNotified: result.merchantNotified,
       customerNotified: result.customerNotified,
       merchantPushSent: result.merchantPushSent,
