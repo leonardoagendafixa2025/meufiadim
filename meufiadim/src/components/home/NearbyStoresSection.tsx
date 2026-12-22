@@ -321,7 +321,7 @@ export function NearbyStoresSection() {
   return (
     <section
       id="lojas"
-      className="scroll-mt-24 bg-white rounded-[32px] border border-slate-200/70 shadow-sm shadow-slate-200/50 p-5 sm:p-8 space-y-6"
+      className="scroll-mt-24 bg-white rounded-[32px] border border-slate-200/70 shadow-sm shadow-slate-200/50 p-4 sm:p-6 space-y-4"
     >
       {/* Título e subtítulo */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
@@ -580,7 +580,7 @@ export function NearbyStoresSection() {
           ))}
         </div>
       ) : stores.length === 0 ? (
-        <div className="py-10 px-4 text-center rounded-3xl bg-slate-50 border border-dashed border-slate-200 space-y-2">
+        <div className="py-6 px-4 text-center rounded-3xl bg-slate-50 border border-dashed border-slate-200 space-y-2">
           <div className="w-12 h-12 rounded-2xl bg-white border border-slate-200 flex items-center justify-center mx-auto text-slate-400">
             <StoreIcon className="w-6 h-6" />
           </div>

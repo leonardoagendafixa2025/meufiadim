@@ -1297,9 +1297,9 @@ export default function AdminDashboardPage() {
   ).length;
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 pb-32">
+    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 pb-24">
       {/* Top Header com Glassmorphism e Mesh Gradient */}
-      <header className="relative bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 text-white pt-7 pb-11 px-5 sm:px-8 rounded-b-[2.5rem] shadow-xl overflow-hidden">
+      <header className="relative bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 text-white pt-5 pb-8 px-4 sm:px-6 rounded-b-[2.5rem] shadow-xl overflow-hidden">
         {/* Glow de fundo */}
         <div className="absolute top-0 right-1/4 w-72 h-72 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 left-10 w-60 h-60 bg-amber-400/10 rounded-full blur-3xl pointer-events-none" />
@@ -1422,7 +1422,7 @@ export default function AdminDashboardPage() {
         </div>
       </header>
 
-      <main className="max-w-3xl mx-auto px-4 mt-6 space-y-5">
+      <main className="max-w-3xl mx-auto px-4 mt-4 space-y-4">
         {/* BLOQUEIO AUTOMÁTICO POR COBRANÇA PENDENTE INFINITEPAY */}
         {!merchantAccess.allowed &&
         (merchantAccess.financial_blocked || merchantAccess.pending_charges_count > 0) ? (

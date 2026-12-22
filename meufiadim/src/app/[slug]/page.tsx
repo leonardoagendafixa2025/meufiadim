@@ -910,7 +910,7 @@ export default function TenantStorePage() {
       </header>
 
       {/* 2. CARD DE CABEÇALHO DA LOJA */}
-      <section className="max-w-2xl mx-auto px-4 mt-10">
+      <section className="max-w-2xl mx-auto px-4 mt-6">
         <div className="bg-white dark:bg-slate-900 rounded-[28px] p-5 sm:p-6 shadow-md shadow-slate-200/50 dark:shadow-none border border-slate-100 dark:border-slate-800 relative">
           {/* Logo quadrada arredondada sobreposta ao canto superior esquerdo */}
           <div
@@ -2305,7 +2305,7 @@ export default function TenantStorePage() {
       )}
 
       {/* RODAPÉ */}
-      <footer className="py-12 text-center text-xs text-slate-400 flex flex-col sm:flex-row items-center justify-center gap-2">
+      <footer className="py-8 text-center text-xs text-slate-400 flex flex-col sm:flex-row items-center justify-center gap-2">
         <div className="flex items-center gap-2">
           <span>Tecnologia oficial</span>
           <img src="/logo.png" alt="meufiadim" className="h-6 w-auto inline-block" />

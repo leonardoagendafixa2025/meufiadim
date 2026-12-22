@@ -167,7 +167,7 @@ export default function LandingPage() {
         </nav>
       </header>
 
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-8 sm:pt-12 pb-24 space-y-20 sm:space-y-28">
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-12 space-y-8 sm:space-y-12">
         {/* ========================================================================= */}
         {/* DUAS ENTRADAS NO TOPO: QUERO COMPRAR / QUERO VENDER                       */}
         {/* ========================================================================= */}
@@ -1034,7 +1034,7 @@ export default function LandingPage() {
       </div>
 
       {/* Footer */}
-      <footer className="border-t border-slate-200/80 bg-white py-12 px-5 pb-24 sm:pb-12">
+      <footer className="border-t border-slate-200/80 bg-white py-8 px-4 pb-12 sm:pb-8">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6">
           <div className="flex items-center gap-3">
             <img src="/logo.png" alt="meufiadim" className="h-8 w-auto object-contain" />
