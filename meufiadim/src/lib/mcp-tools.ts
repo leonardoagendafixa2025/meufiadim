@@ -27,6 +27,7 @@ import {
   buildReactivationWhatsAppMessage,
 } from "@/lib/crm-radar";
 import { sendWebPushToStoreTarget } from "@/lib/web-push";
+import { evaluateStoreOpenStatus } from "@/lib/store-hours";
 
 export type MCPUserRole = "merchant" | "customer";
 
@@ -1025,9 +1026,12 @@ export const MCP_TOOLS: MCPToolDefinition[] = [
       if (!info) return { error: "Loja não encontrada." };
 
       const { store, meta } = info;
-      const isOpen =
-        store.status !== "blocked" &&
-        (meta.is_open !== undefined ? Boolean(meta.is_open) : store.is_open !== false);
+      const openEval = evaluateStoreOpenStatus({
+        config: meta.store_hours_config || null,
+        fallbackIsOpen:
+          meta.is_open !== undefined ? Boolean(meta.is_open) : store.is_open !== false,
+      });
+      const isOpen = store.status !== "blocked" && openEval.isOpen;
 
       const neighborhoods = (meta.delivery_neighborhoods || []).filter((n: any) => n.active);
       const cepRanges = (meta.delivery_cep_ranges || []).filter((r: any) => r.active);
@@ -1036,7 +1040,12 @@ export const MCP_TOOLS: MCPToolDefinition[] = [
         storeName: store.name,
         slug: store.slug,
         isOpen,
-        statusMessage: isOpen ? "Aberta agora para pedidos" : "Fechada no momento",
+        nextOpenLabel: isOpen ? null : openEval.nextOpenLabel,
+        statusMessage: isOpen
+          ? "Aberta agora para pedidos"
+          : openEval.nextOpenLabel
+          ? `Fechada no momento (${openEval.nextOpenLabel})`
+          : "Fechada no momento",
         deliveryTime: meta.delivery_time || "30min",
         minOrder: meta.min_order !== undefined ? Number(meta.min_order) : 25,
         minOrderFormatted: formatBRL(

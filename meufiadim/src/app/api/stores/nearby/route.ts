@@ -7,6 +7,7 @@ import {
   resolveCepWithCoords,
   type GeoCoords,
 } from "@/lib/geo";
+import { evaluateStoreOpenStatus } from "@/lib/store-hours";
 
 export const dynamic = "force-dynamic";
 
@@ -136,8 +137,12 @@ export async function GET(req: Request) {
       const category = String(store.category || profile.category || "Geral").trim() || "Geral";
       categoriesSet.add(category);
 
-      const isOpen =
-        meta.is_open !== undefined ? Boolean(meta.is_open) : store.is_open !== false;
+      const openEval = evaluateStoreOpenStatus({
+        config: meta.store_hours_config || null,
+        fallbackIsOpen:
+          meta.is_open !== undefined ? Boolean(meta.is_open) : store.is_open !== false,
+      });
+      const isOpen = openEval.isOpen;
       const neighborhood = store.neighborhood || profile.neighborhood || null;
       const city = store.city || profile.city || null;
       const state = store.state || profile.state || null;

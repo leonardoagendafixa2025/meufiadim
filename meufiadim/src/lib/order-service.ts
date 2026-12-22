@@ -3,6 +3,7 @@ import { formatPhoneBR, cleanPhone } from "@/lib/customer-auth";
 import { formatBRL, getZapApiKey, getZapApiUrl } from "@/lib/whatsapp";
 import { generatePixCopiaECola } from "@/lib/pix";
 import { sendWebPushToStoreTarget } from "@/lib/web-push";
+import { evaluateStoreOpenStatus } from "@/lib/store-hours";
 import {
   DEFAULT_LOYALTY_CONFIG,
   computeOrderDiscounts,
@@ -144,14 +145,18 @@ export async function createCustomerOrderCore(
     ownerUser = ownerData?.user || null;
   }
   const ownerMeta: Record<string, any> = ownerUser?.user_metadata || {};
-  const storeOpen =
-    ownerMeta.is_open !== undefined ? Boolean(ownerMeta.is_open) : store.is_open !== false;
+  const openEval = evaluateStoreOpenStatus({
+    config: ownerMeta.store_hours_config || null,
+    fallbackIsOpen: ownerMeta.is_open !== undefined ? Boolean(ownerMeta.is_open) : store.is_open !== false,
+  });
 
-  if (!storeOpen) {
+  if (!openEval.isOpen) {
     return {
       ok: false,
       status: 400,
-      error: "A loja está fechada no momento e não está aceitando novos pedidos.",
+      error: openEval.nextOpenLabel
+        ? `A loja está fechada no momento (${openEval.nextOpenLabel}).`
+        : "A loja está fechada no momento e não está aceitando novos pedidos.",
     };
   }
 

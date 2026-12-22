@@ -74,6 +74,7 @@ import { PromotionsTab } from "@/components/admin/PromotionsTab";
 import { ReportsTab } from "@/components/admin/ReportsTab";
 import { StoreAiSkillsCard } from "@/components/admin/StoreAiSkillsCard";
 import { StoreDirectoryCard } from "@/components/admin/StoreDirectoryCard";
+import { StoreHoursCard } from "@/components/admin/StoreHoursCard";
 import { DormantCustomersCard } from "@/components/admin/DormantCustomersCard";
 import { playOrderBellChime } from "@/lib/push-client";
 
@@ -2208,6 +2209,7 @@ export default function AdminDashboardPage() {
         )}
         {tab === "entrega" && (
           <div className="space-y-5">
+            <StoreHoursCard />
             <StoreDirectoryCard />
             {/* Cabeçalho da aba */}
             <div className="bg-white rounded-[32px] p-6 sm:p-7 border border-slate-200/70 shadow-sm shadow-slate-200/50">
