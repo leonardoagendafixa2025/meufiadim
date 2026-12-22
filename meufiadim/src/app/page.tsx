@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { HeroVideo } from "@/components/HeroVideo";
 import { NearbyStoresSection } from "@/components/home/NearbyStoresSection";
+import { NearbyOffersStrip } from "@/components/home/NearbyOffersStrip";
 
 const fadeIn: Variants = {
   hidden: { opacity: 0, y: 20 },
@@ -211,6 +212,11 @@ export default function LandingPage() {
             <ArrowRight className="w-5 h-5 text-emerald-400 shrink-0 transition-transform group-hover:translate-x-1" />
           </Link>
         </section>
+
+        {/* ========================================================================= */}
+        {/* OFERTAS PERTO DE VOCÊ                                                    */}
+        {/* ========================================================================= */}
+        <NearbyOffersStrip />
 
         {/* ========================================================================= */}
         {/* ENCONTRE LOJAS PERTO DE VOCÊ (ESTILO IFOOD)                              */}
