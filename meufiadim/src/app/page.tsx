@@ -28,6 +28,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { HeroVideo } from "@/components/HeroVideo";
+import { NearbyStoresSection } from "@/components/home/NearbyStoresSection";
 
 const fadeIn: Variants = {
   hidden: { opacity: 0, y: 20 },
@@ -128,6 +129,9 @@ export default function LandingPage() {
           </Link>
 
           <div className="hidden md:flex items-center gap-6 text-sm font-semibold text-slate-600">
+            <a href="#lojas" className="hover:text-emerald-600 transition">
+              Lojas
+            </a>
             <a href="#recursos" className="hover:text-emerald-600 transition">
               Recursos
             </a>
@@ -162,7 +166,12 @@ export default function LandingPage() {
         </nav>
       </header>
 
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-12 sm:pt-20 pb-24 space-y-28 sm:space-y-32">
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-8 sm:pt-12 pb-24 space-y-20 sm:space-y-28">
+        {/* ========================================================================= */}
+        {/* ENCONTRE LOJAS PERTO DE VOCÊ (ESTILO IFOOD)                              */}
+        {/* ========================================================================= */}
+        <NearbyStoresSection />
+
         {/* ========================================================================= */}
         {/* HERO SECTION                                                             */}
         {/* ========================================================================= */}

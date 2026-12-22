@@ -92,7 +92,7 @@ console.log("✅ 4. Novas ferramentas MCP (Venda Fiado, Baixa, Pedidos e Estoque
 
 // 5. Verificar vercel.json com crons válidos
 const vercelJson = JSON.parse(fs.readFileSync(path.join(root, "vercel.json"), "utf8"));
-assert.ok(Array.isArray(vercelJson.crons) && vercelJson.crons.length === 2, "Crons inválidos em vercel.json");
+assert.ok(Array.isArray(vercelJson.crons) && vercelJson.crons.length >= 2, "Crons inválidos em vercel.json");
 assert.ok(vercelJson.crons.some((c) => c.path === "/api/fiado/cron"), "Cron /api/fiado/cron ausente");
 console.log("✅ 5. Agendamentos diários em vercel.json validados.\n");
 

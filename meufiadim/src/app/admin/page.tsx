@@ -73,6 +73,7 @@ import { FiadoBillingCard } from "@/components/admin/FiadoBillingCard";
 import { PromotionsTab } from "@/components/admin/PromotionsTab";
 import { ReportsTab } from "@/components/admin/ReportsTab";
 import { StoreAiSkillsCard } from "@/components/admin/StoreAiSkillsCard";
+import { StoreDirectoryCard } from "@/components/admin/StoreDirectoryCard";
 import { DormantCustomersCard } from "@/components/admin/DormantCustomersCard";
 import { playOrderBellChime } from "@/lib/push-client";
 
@@ -2207,6 +2208,7 @@ export default function AdminDashboardPage() {
         )}
         {tab === "entrega" && (
           <div className="space-y-5">
+            <StoreDirectoryCard />
             {/* Cabeçalho da aba */}
             <div className="bg-white rounded-[32px] p-6 sm:p-7 border border-slate-200/70 shadow-sm shadow-slate-200/50">
               <div className="flex items-start justify-between gap-4">

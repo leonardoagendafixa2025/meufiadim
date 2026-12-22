@@ -1,0 +1,554 @@
+"use client";
+
+import { useEffect, useState, useCallback } from "react";
+import Link from "next/link";
+import {
+  MapPin,
+  Search,
+  LocateFixed,
+  Loader2,
+  Store as StoreIcon,
+  Bike,
+  Clock,
+  AlertCircle,
+  X,
+  ChevronRight,
+} from "lucide-react";
+import { cleanCep, formatCep } from "@/lib/viacep";
+import { formatBRL } from "@/lib/whatsapp";
+
+interface PublicStoreCard {
+  id: string;
+  slug: string;
+  name: string;
+  logo_url: string | null;
+  primary_color: string;
+  category: string;
+  neighborhood: string | null;
+  city: string | null;
+  state: string | null;
+  is_open: boolean;
+  distance_km: number | null;
+  distance_label: string | null;
+  delivers: boolean | null;
+  delivery_fee: number | null;
+  delivery_estimate: string | null;
+  only_pickup: boolean;
+  min_order: number | null;
+}
+
+const STORAGE_KEY_CEP = "meufiadim_last_cep";
+
+export function NearbyStoresSection() {
+  const [cepInput, setCepInput] = useState("");
+  const [activeCep, setActiveCep] = useState("");
+  const [geoCoords, setGeoCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [locationLabel, setLocationLabel] = useState<string | null>(null);
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("Todas");
+  const [openNowOnly, setOpenNowOnly] = useState(false);
+  const [deliversOnly, setDeliversOnly] = useState(false);
+
+  const [stores, setStores] = useState<PublicStoreCard[]>([]);
+  const [categories, setCategories] = useState<string[]>([]);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [total, setTotal] = useState(0);
+
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const fetchStores = useCallback(
+    async (opts: {
+      pageNum: number;
+      append?: boolean;
+      cep?: string;
+      coords?: { lat: number; lng: number } | null;
+      q?: string;
+      category?: string;
+      openNow?: boolean;
+      delivers?: boolean;
+    }) => {
+      if (opts.append) setLoadingMore(true);
+      else setLoading(true);
+      setErrorMsg(null);
+
+      try {
+        const params = new URLSearchParams();
+        params.set("page", String(opts.pageNum));
+        params.set("limit", "12");
+
+        if (opts.cep) params.set("cep", cleanCep(opts.cep));
+        else if (opts.coords) {
+          params.set("lat", String(opts.coords.lat));
+          params.set("lng", String(opts.coords.lng));
+        }
+
+        if (opts.q && opts.q.trim()) params.set("q", opts.q.trim());
+        if (opts.category && opts.category !== "Todas") params.set("category", opts.category);
+        if (opts.openNow) params.set("openNow", "1");
+        if (opts.delivers) params.set("deliversOnly", "1");
+
+        const res = await fetch(`/api/stores/nearby?${params.toString()}`);
+        const data = await res.json();
+
+        if (!res.ok || !data.ok) {
+          setErrorMsg(data?.error || "Não foi possível buscar lojas agora.");
+          if (!opts.append) {
+            setStores([]);
+            setHasMore(false);
+            setTotal(0);
+          }
+          return;
+        }
+
+        setStores((prev) => (opts.append ? [...prev, ...(data.stores || [])] : data.stores || []));
+        setCategories(data.categories || []);
+        setHasMore(Boolean(data.pagination?.hasMore));
+        setTotal(Number(data.pagination?.total || 0));
+        setPage(opts.pageNum);
+        setLocationLabel(data.location?.label || null);
+      } catch {
+        setErrorMsg("Erro de conexão ao carregar lojas. Tente novamente.");
+      } finally {
+        setLoading(false);
+        setLoadingMore(false);
+      }
+    },
+    []
+  );
+
+  // Restaura último CEP do navegador no carregamento inicial
+  useEffect(() => {
+    let savedCep = "";
+    try {
+      savedCep = localStorage.getItem(STORAGE_KEY_CEP) || "";
+    } catch {}
+
+    if (cleanCep(savedCep).length === 8) {
+      const formatted = formatCep(savedCep);
+      setCepInput(formatted);
+      setActiveCep(formatted);
+      fetchStores({ pageNum: 1, cep: formatted });
+    } else {
+      fetchStores({ pageNum: 1 });
+    }
+  }, [fetchStores]);
+
+  // Refaz busca ao alterar filtros
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchStores({
+        pageNum: 1,
+        cep: activeCep || undefined,
+        coords: geoCoords,
+        q: searchQuery,
+        category: selectedCategory,
+        openNow: openNowOnly,
+        delivers: deliversOnly,
+      });
+    }, 250);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedCategory, openNowOnly, deliversOnly, searchQuery]);
+
+  function handleSearchByCep(e?: React.FormEvent) {
+    if (e) e.preventDefault();
+    const digits = cleanCep(cepInput);
+
+    if (!digits) {
+      setActiveCep("");
+      setGeoCoords(null);
+      setLocationLabel(null);
+      try {
+        localStorage.removeItem(STORAGE_KEY_CEP);
+      } catch {}
+      fetchStores({
+        pageNum: 1,
+        q: searchQuery,
+        category: selectedCategory,
+        openNow: openNowOnly,
+      });
+      return;
+    }
+
+    if (digits.length !== 8) {
+      setErrorMsg("CEP inválido. Digite os 8 números no formato 00000-000.");
+      return;
+    }
+
+    const formatted = formatCep(digits);
+    setCepInput(formatted);
+    setActiveCep(formatted);
+    setGeoCoords(null);
+    try {
+      localStorage.setItem(STORAGE_KEY_CEP, formatted);
+    } catch {}
+
+    fetchStores({
+      pageNum: 1,
+      cep: formatted,
+      q: searchQuery,
+      category: selectedCategory,
+      openNow: openNowOnly,
+      delivers: deliversOnly,
+    });
+  }
+
+  function handleUseMyLocation() {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setErrorMsg("Seu navegador não suporta geolocalização.");
+      return;
+    }
+    setLocating(true);
+    setErrorMsg(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const coords = {
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+        };
+        setGeoCoords(coords);
+        setActiveCep("");
+        setCepInput("");
+        setLocating(false);
+        fetchStores({
+          pageNum: 1,
+          coords,
+          q: searchQuery,
+          category: selectedCategory,
+          openNow: openNowOnly,
+        });
+      },
+      () => {
+        setLocating(false);
+        setErrorMsg("Não foi possível obter sua localização. Informe seu CEP.");
+      },
+      { timeout: 8000 }
+    );
+  }
+
+  function handleClearCep() {
+    setCepInput("");
+    setActiveCep("");
+    setGeoCoords(null);
+    setLocationLabel(null);
+    setDeliversOnly(false);
+    setErrorMsg(null);
+    try {
+      localStorage.removeItem(STORAGE_KEY_CEP);
+    } catch {}
+    fetchStores({
+      pageNum: 1,
+      q: searchQuery,
+      category: selectedCategory,
+      openNow: openNowOnly,
+    });
+  }
+
+  return (
+    <section
+      id="lojas"
+      className="scroll-mt-24 bg-white rounded-[32px] border border-slate-200/70 shadow-sm shadow-slate-200/50 p-5 sm:p-8 space-y-6"
+    >
+      {/* Título e subtítulo */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-3 py-1 rounded-full">
+            <MapPin className="w-3.5 h-3.5" />
+            Perto de você
+          </span>
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-2">
+            Encontre lojas perto de você
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-500 mt-1">
+            Digite seu CEP para ver lojas abertas, distância aproximada e taxa de entrega na sua região.
+          </p>
+        </div>
+
+        {locationLabel && (
+          <div className="inline-flex items-center gap-2 px-3 py-2 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-900 self-start sm:self-auto">
+            <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+            <span className="truncate max-w-[200px] sm:max-w-[260px]">{locationLabel}</span>
+            <button
+              type="button"
+              onClick={handleClearCep}
+              aria-label="Limpar localização"
+              className="p-0.5 hover:bg-emerald-100 rounded-full transition"
+            >
+              <X className="w-3.5 h-3.5 text-emerald-700" />
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Formulário de CEP + Localização */}
+      <form onSubmit={handleSearchByCep} className="flex flex-col sm:flex-row gap-2.5">
+        <div className="relative flex-1">
+          <MapPin className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            inputMode="numeric"
+            value={cepInput}
+            onChange={(e) => {
+              setCepInput(formatCep(e.target.value));
+              if (errorMsg) setErrorMsg(null);
+            }}
+            placeholder="Digite seu CEP (00000-000)"
+            maxLength={9}
+            aria-label="CEP para buscar lojas próximas"
+            className="w-full h-12 pl-10 pr-4 rounded-2xl bg-slate-50 border border-slate-200 focus:border-[#059669] focus:bg-white text-sm font-bold text-slate-900 placeholder:text-slate-400 outline-none transition"
+          />
+        </div>
+
+        <button
+          type="submit"
+          disabled={loading}
+          className="h-12 px-6 rounded-2xl bg-[#059669] hover:bg-emerald-700 text-white font-extrabold text-sm shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 active:scale-[0.98] transition shrink-0"
+        >
+          {loading ? (
+            <Loader2 className="w-4 h-4 animate-spin" />
+          ) : (
+            <Search className="w-4 h-4" />
+          )}
+          <span>Buscar</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={handleUseMyLocation}
+          disabled={locating}
+          className="h-12 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition shrink-0"
+        >
+          {locating ? (
+            <Loader2 className="w-4 h-4 animate-spin text-[#059669]" />
+          ) : (
+            <LocateFixed className="w-4 h-4 text-[#059669]" />
+          )}
+          <span>Usar minha localização</span>
+        </button>
+      </form>
+
+      {/* Busca por nome + Filtros */}
+      <div className="space-y-3">
+        <div className="flex flex-col sm:flex-row gap-2.5">
+          <div className="relative flex-1 sm:max-w-xs">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Buscar loja por nome..."
+              aria-label="Buscar loja por nome"
+              className="w-full h-10 pl-10 pr-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-[#059669] focus:bg-white text-xs sm:text-sm font-medium text-slate-800 placeholder:text-slate-400 outline-none transition"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setOpenNowOnly((v) => !v)}
+              className={`h-10 px-3.5 rounded-xl text-xs font-extrabold border transition active:scale-[0.98] ${
+                openNowOnly
+                  ? "bg-[#059669] text-white border-[#059669] shadow-xs"
+                  : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+              }`}
+            >
+              Aberta agora
+            </button>
+
+            <button
+              type="button"
+              disabled={!activeCep}
+              onClick={() => setDeliversOnly((v) => !v)}
+              title={!activeCep ? "Informe seu CEP para filtrar por entrega" : undefined}
+              className={`h-10 px-3.5 rounded-xl text-xs font-extrabold border transition active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed ${
+                deliversOnly && activeCep
+                  ? "bg-[#059669] text-white border-[#059669] shadow-xs"
+                  : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+              }`}
+            >
+              Entrega no meu CEP
+            </button>
+          </div>
+        </div>
+
+        {categories.length > 0 && (
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+            {["Todas", ...categories].map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setSelectedCategory(cat)}
+                className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border transition active:scale-[0.98] ${
+                  selectedCategory === cat
+                    ? "bg-slate-900 text-white border-slate-900"
+                    : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Erro */}
+      {errorMsg && (
+        <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs sm:text-sm font-bold flex items-center gap-2.5">
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
+      {/* Lista / Loading / Empty State */}
+      {loading ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          {[1, 2, 3].map((n) => (
+            <div
+              key={n}
+              className="h-28 rounded-2xl bg-slate-100 animate-pulse border border-slate-200/50"
+            />
+          ))}
+        </div>
+      ) : stores.length === 0 ? (
+        <div className="py-10 px-4 text-center rounded-3xl bg-slate-50 border border-dashed border-slate-200 space-y-2">
+          <div className="w-12 h-12 rounded-2xl bg-white border border-slate-200 flex items-center justify-center mx-auto text-slate-400">
+            <StoreIcon className="w-6 h-6" />
+          </div>
+          <h3 className="font-extrabold text-sm sm:text-base text-slate-800">
+            Nenhuma loja perto de você encontrada
+          </h3>
+          <p className="text-xs text-slate-500 max-w-sm mx-auto">
+            Tente outro CEP, remova os filtros ativos ou procure pelo nome de uma loja.
+          </p>
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {stores.map((store) => {
+              const locationText = [store.neighborhood, store.city]
+                .filter(Boolean)
+                .join(" • ");
+
+              return (
+                <Link
+                  key={store.id}
+                  href={`/${store.slug}`}
+                  className="group bg-white hover:bg-emerald-50/30 rounded-2xl p-4 border border-slate-200/80 hover:border-emerald-300 shadow-xs hover:shadow-md transition-all flex items-start gap-3.5 active:scale-[0.99]"
+                >
+                  {/* Logo */}
+                  <div
+                    style={{ borderColor: `${store.primary_color}40` }}
+                    className="w-14 h-14 rounded-2xl bg-slate-50 border-2 flex items-center justify-center overflow-hidden shrink-0"
+                  >
+                    {store.logo_url ? (
+                      <img
+                        src={store.logo_url}
+                        alt={store.name}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <span
+                        style={{ color: store.primary_color }}
+                        className="font-black text-lg tracking-tight"
+                      >
+                        {store.name.slice(0, 2).toUpperCase()}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Infos */}
+                  <div className="flex-1 min-w-0 space-y-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="font-extrabold text-sm text-slate-900 group-hover:text-emerald-700 truncate">
+                        {store.name}
+                      </h3>
+                      <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-emerald-600 shrink-0 mt-0.5 transition" />
+                    </div>
+
+                    <p className="text-[11px] font-semibold text-slate-500 truncate">
+                      {store.category}
+                      {locationText ? ` • ${locationText}` : ""}
+                    </p>
+
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      <span
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${
+                          store.is_open
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : "bg-slate-100 text-slate-500 border-slate-200"
+                        }`}
+                      >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            store.is_open ? "bg-emerald-500" : "bg-slate-400"
+                          }`}
+                        />
+                        {store.is_open ? "Aberta" : "Fechada"}
+                      </span>
+
+                      {store.distance_label && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
+                          <MapPin className="w-2.5 h-2.5" />
+                          {store.distance_label}
+                        </span>
+                      )}
+
+                      {activeCep && (
+                        store.delivers ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-50 text-amber-800 border border-amber-200">
+                            <Bike className="w-2.5 h-2.5" />
+                            {Number(store.delivery_fee || 0) === 0
+                              ? "Entrega grátis"
+                              : `Frete ${formatBRL(Number(store.delivery_fee || 0))}`}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">
+                            <Clock className="w-2.5 h-2.5" />
+                            Só retirada
+                          </span>
+                        )
+                      )}
+                    </div>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-2 pt-2">
+            <p className="text-xs font-medium text-slate-400">
+              Mostrando {stores.length} de {total} loja{total === 1 ? "" : "s"}
+            </p>
+            {hasMore && (
+              <button
+                type="button"
+                disabled={loadingMore}
+                onClick={() =>
+                  fetchStores({
+                    pageNum: page + 1,
+                    append: true,
+                    cep: activeCep || undefined,
+                    coords: geoCoords,
+                    q: searchQuery,
+                    category: selectedCategory,
+                    openNow: openNowOnly,
+                    delivers: deliversOnly,
+                  })
+                }
+                className="px-5 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs inline-flex items-center gap-2 active:scale-[0.98] transition"
+              >
+                {loadingMore && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>Ver mais</span>
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
