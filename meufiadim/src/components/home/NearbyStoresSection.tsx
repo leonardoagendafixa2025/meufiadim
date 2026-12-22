@@ -13,6 +13,8 @@ import {
   AlertCircle,
   X,
   ChevronRight,
+  Heart,
+  Package,
 } from "lucide-react";
 import { cleanCep, formatCep } from "@/lib/viacep";
 import { formatBRL } from "@/lib/whatsapp";
@@ -35,9 +37,28 @@ interface PublicStoreCard {
   delivery_estimate: string | null;
   only_pickup: boolean;
   min_order: number | null;
+  payment_methods?: string[];
+}
+
+interface PublicProductResult {
+  id: string;
+  name: string;
+  category: string | null;
+  price: number;
+  stock: number | null;
+  available: boolean;
+  image_url: string | null;
+  store: {
+    id: string;
+    slug: string;
+    name: string;
+    primary_color: string;
+    is_open: boolean;
+  };
 }
 
 const STORAGE_KEY_CEP = "meufiadim_last_cep";
+const STORAGE_KEY_FAVS = "meufiadim_favorite_stores";
 
 export function NearbyStoresSection() {
   const [cepInput, setCepInput] = useState("");
@@ -45,7 +66,12 @@ export function NearbyStoresSection() {
   const [geoCoords, setGeoCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [locationLabel, setLocationLabel] = useState<string | null>(null);
 
+  const [searchMode, setSearchMode] = useState<"lojas" | "produtos">("lojas");
   const [searchQuery, setSearchQuery] = useState("");
+  const [productQuery, setProductQuery] = useState("");
+  const [productResults, setProductResults] = useState<PublicProductResult[]>([]);
+  const [loadingProducts, setLoadingProducts] = useState(false);
+  const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
   const [selectedCategory, setSelectedCategory] = useState("Todas");
   const [openNowOnly, setOpenNowOnly] = useState(false);
   const [deliversOnly, setDeliversOnly] = useState(false);
@@ -121,11 +147,13 @@ export function NearbyStoresSection() {
     []
   );
 
-  // Restaura último CEP do navegador no carregamento inicial
+  // Restaura último CEP e lojas favoritas do navegador no carregamento inicial
   useEffect(() => {
     let savedCep = "";
     try {
       savedCep = localStorage.getItem(STORAGE_KEY_CEP) || "";
+      const savedFavs = JSON.parse(localStorage.getItem(STORAGE_KEY_FAVS) || "[]");
+      if (Array.isArray(savedFavs)) setFavoriteIds(savedFavs);
     } catch {}
 
     if (cleanCep(savedCep).length === 8) {
@@ -137,6 +165,47 @@ export function NearbyStoresSection() {
       fetchStores({ pageNum: 1 });
     }
   }, [fetchStores]);
+
+  function toggleFavorite(e: React.MouseEvent, storeId: string) {
+    e.preventDefault();
+    e.stopPropagation();
+    setFavoriteIds((prev) => {
+      const next = prev.includes(storeId)
+        ? prev.filter((id) => id !== storeId)
+        : [storeId, ...prev];
+      try {
+        localStorage.setItem(STORAGE_KEY_FAVS, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  }
+
+  // Busca ao vivo de produtos nas lojas próximas
+  useEffect(() => {
+    if (searchMode !== "produtos") return;
+    const q = productQuery.trim();
+    if (q.length < 2) {
+      setProductResults([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      setLoadingProducts(true);
+      try {
+        const res = await fetch(`/api/stores/products?q=${encodeURIComponent(q)}`);
+        const data = await res.json();
+        if (res.ok && data?.ok) {
+          setProductResults(data.products || []);
+        } else {
+          setProductResults([]);
+        }
+      } catch {
+        setProductResults([]);
+      } finally {
+        setLoadingProducts(false);
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchMode, productQuery]);
 
   // Refaz busca ao alterar filtros
   useEffect(() => {
@@ -332,20 +401,60 @@ export function NearbyStoresSection() {
         </button>
       </form>
 
-      {/* Busca por nome + Filtros */}
+      {/* Busca por loja / produto + Filtros */}
       <div className="space-y-3">
         <div className="flex flex-col sm:flex-row gap-2.5">
-          <div className="relative flex-1 sm:max-w-xs">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Buscar loja por nome..."
-              aria-label="Buscar loja por nome"
-              className="w-full h-10 pl-10 pr-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-[#059669] focus:bg-white text-xs sm:text-sm font-medium text-slate-800 placeholder:text-slate-400 outline-none transition"
-            />
+          <div className="inline-flex bg-slate-100 p-1 rounded-xl shrink-0 self-start">
+            <button
+              type="button"
+              onClick={() => setSearchMode("lojas")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
+                searchMode === "lojas"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-500 hover:text-slate-800"
+              }`}
+            >
+              Lojas
+            </button>
+            <button
+              type="button"
+              onClick={() => setSearchMode("produtos")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition inline-flex items-center gap-1 ${
+                searchMode === "produtos"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-500 hover:text-slate-800"
+              }`}
+            >
+              <Package className="w-3.5 h-3.5" />
+              Produtos
+            </button>
           </div>
+
+          {searchMode === "lojas" ? (
+            <div className="relative flex-1 sm:max-w-xs">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Buscar loja por nome..."
+                aria-label="Buscar loja por nome"
+                className="w-full h-10 pl-10 pr-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-[#059669] focus:bg-white text-xs sm:text-sm font-medium text-slate-800 placeholder:text-slate-400 outline-none transition"
+              />
+            </div>
+          ) : (
+            <div className="relative flex-1 sm:max-w-md">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={productQuery}
+                onChange={(e) => setProductQuery(e.target.value)}
+                placeholder="Buscar produto nas lojas (ex: pão, marmita, coca)..."
+                aria-label="Buscar produto nas lojas próximas"
+                className="w-full h-10 pl-10 pr-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-[#059669] focus:bg-white text-xs sm:text-sm font-medium text-slate-800 placeholder:text-slate-400 outline-none transition"
+              />
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -405,7 +514,63 @@ export function NearbyStoresSection() {
       )}
 
       {/* Lista / Loading / Empty State */}
-      {loading ? (
+      {searchMode === "produtos" ? (
+        loadingProducts ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {[1, 2, 3].map((n) => (
+              <div key={n} className="h-24 rounded-2xl bg-slate-100 animate-pulse" />
+            ))}
+          </div>
+        ) : productQuery.trim().length < 2 ? (
+          <div className="py-8 text-center rounded-3xl bg-slate-50 border border-dashed border-slate-200 text-xs text-slate-500 font-medium">
+            Digite pelo menos 2 letras para buscar produtos nas lojas cadastradas.
+          </div>
+        ) : productResults.length === 0 ? (
+          <div className="py-8 text-center rounded-3xl bg-slate-50 border border-dashed border-slate-200 text-xs text-slate-500 font-medium">
+            Nenhum produto encontrado para &ldquo;{productQuery}&rdquo;.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {productResults.map((item) => (
+              <Link
+                key={item.id}
+                href={`/${item.store.slug}`}
+                className="group bg-white hover:bg-emerald-50/30 rounded-2xl p-3.5 border border-slate-200/80 hover:border-emerald-300 shadow-xs hover:shadow-md transition flex items-center gap-3"
+              >
+                <div className="w-14 h-14 rounded-xl bg-slate-50 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
+                  {item.image_url ? (
+                    <img src={item.image_url} alt={item.name} className="w-full h-full object-cover" />
+                  ) : (
+                    <Package className="w-5 h-5 text-slate-400" />
+                  )}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="font-extrabold text-sm text-slate-900 group-hover:text-emerald-700 truncate">
+                    {item.name}
+                  </p>
+                  <p className="text-[11px] font-semibold text-slate-500 truncate">
+                    {item.store.name}
+                  </p>
+                  <div className="flex items-center gap-2 mt-1">
+                    <span className="text-sm font-black text-[#059669]">
+                      {formatBRL(item.price)}
+                    </span>
+                    <span
+                      className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
+                        item.available
+                          ? "bg-emerald-50 text-emerald-700"
+                          : "bg-rose-50 text-rose-700"
+                      }`}
+                    >
+                      {item.available ? "Disponível" : "Esgotado"}
+                    </span>
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        )
+      ) : loading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
           {[1, 2, 3].map((n) => (
             <div
@@ -429,95 +594,127 @@ export function NearbyStoresSection() {
       ) : (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {stores.map((store) => {
-              const locationText = [store.neighborhood, store.city]
-                .filter(Boolean)
-                .join(" • ");
+            {[...stores]
+              .sort((a, b) => {
+                const af = favoriteIds.includes(a.id) ? 0 : 1;
+                const bf = favoriteIds.includes(b.id) ? 0 : 1;
+                return af - bf;
+              })
+              .map((store) => {
+                const locationText = [store.neighborhood, store.city]
+                  .filter(Boolean)
+                  .join(" • ");
+                const isFav = favoriteIds.includes(store.id);
 
-              return (
-                <Link
-                  key={store.id}
-                  href={`/${store.slug}`}
-                  className="group bg-white hover:bg-emerald-50/30 rounded-2xl p-4 border border-slate-200/80 hover:border-emerald-300 shadow-xs hover:shadow-md transition-all flex items-start gap-3.5 active:scale-[0.99]"
-                >
-                  {/* Logo */}
-                  <div
-                    style={{ borderColor: `${store.primary_color}40` }}
-                    className="w-14 h-14 rounded-2xl bg-slate-50 border-2 flex items-center justify-center overflow-hidden shrink-0"
+                return (
+                  <Link
+                    key={store.id}
+                    href={`/${store.slug}`}
+                    className="group bg-white hover:bg-emerald-50/30 rounded-2xl p-4 border border-slate-200/80 hover:border-emerald-300 shadow-xs hover:shadow-md transition-all flex items-start gap-3.5 active:scale-[0.99]"
                   >
-                    {store.logo_url ? (
-                      <img
-                        src={store.logo_url}
-                        alt={store.name}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <span
-                        style={{ color: store.primary_color }}
-                        className="font-black text-lg tracking-tight"
-                      >
-                        {store.name.slice(0, 2).toUpperCase()}
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Infos */}
-                  <div className="flex-1 min-w-0 space-y-1">
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="font-extrabold text-sm text-slate-900 group-hover:text-emerald-700 truncate">
-                        {store.name}
-                      </h3>
-                      <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-emerald-600 shrink-0 mt-0.5 transition" />
-                    </div>
-
-                    <p className="text-[11px] font-semibold text-slate-500 truncate">
-                      {store.category}
-                      {locationText ? ` • ${locationText}` : ""}
-                    </p>
-
-                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                      <span
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${
-                          store.is_open
-                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                            : "bg-slate-100 text-slate-500 border-slate-200"
-                        }`}
-                      >
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full ${
-                            store.is_open ? "bg-emerald-500" : "bg-slate-400"
-                          }`}
+                    {/* Logo */}
+                    <div
+                      style={{ borderColor: `${store.primary_color}40` }}
+                      className="w-14 h-14 rounded-2xl bg-slate-50 border-2 flex items-center justify-center overflow-hidden shrink-0"
+                    >
+                      {store.logo_url ? (
+                        <img
+                          src={store.logo_url}
+                          alt={store.name}
+                          className="w-full h-full object-cover"
                         />
-                        {store.is_open ? "Aberta" : "Fechada"}
-                      </span>
-
-                      {store.distance_label && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
-                          <MapPin className="w-2.5 h-2.5" />
-                          {store.distance_label}
+                      ) : (
+                        <span
+                          style={{ color: store.primary_color }}
+                          className="font-black text-lg tracking-tight"
+                        >
+                          {store.name.slice(0, 2).toUpperCase()}
                         </span>
                       )}
+                    </div>
 
-                      {activeCep && (
-                        store.delivers ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-50 text-amber-800 border border-amber-200">
-                            <Bike className="w-2.5 h-2.5" />
-                            {Number(store.delivery_fee || 0) === 0
-                              ? "Entrega grátis"
-                              : `Frete ${formatBRL(Number(store.delivery_fee || 0))}`}
+                    {/* Infos */}
+                    <div className="flex-1 min-w-0 space-y-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className="font-extrabold text-sm text-slate-900 group-hover:text-emerald-700 truncate">
+                          {store.name}
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={(e) => toggleFavorite(e, store.id)}
+                          aria-label={isFav ? "Remover dos favoritos" : "Favoritar loja"}
+                          className="p-1 rounded-full hover:bg-rose-50 transition shrink-0"
+                        >
+                          <Heart
+                            className={`w-4 h-4 ${
+                              isFav ? "fill-rose-500 text-rose-500" : "text-slate-300 hover:text-rose-400"
+                            }`}
+                          />
+                        </button>
+                      </div>
+
+                      <p className="text-[11px] font-semibold text-slate-500 truncate">
+                        {store.category}
+                        {locationText ? ` • ${locationText}` : ""}
+                      </p>
+
+                      {(store.delivery_estimate || store.min_order !== null) && (
+                        <p className="text-[10px] font-semibold text-slate-500">
+                          {store.delivery_estimate ? `⏱ ${store.delivery_estimate}` : ""}
+                          {store.delivery_estimate && store.min_order !== null ? " • " : ""}
+                          {store.min_order !== null ? `Mín. ${formatBRL(store.min_order)}` : ""}
+                        </p>
+                      )}
+
+                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${
+                            store.is_open
+                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                              : "bg-slate-100 text-slate-500 border-slate-200"
+                          }`}
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              store.is_open ? "bg-emerald-500" : "bg-slate-400"
+                            }`}
+                          />
+                          {store.is_open ? "Aberta" : "Fechada"}
+                        </span>
+
+                        {store.distance_label && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
+                            <MapPin className="w-2.5 h-2.5" />
+                            {store.distance_label}
                           </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">
-                            <Clock className="w-2.5 h-2.5" />
-                            Só retirada
-                          </span>
-                        )
+                        )}
+
+                        {activeCep && (
+                          store.delivers ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-50 text-amber-800 border border-amber-200">
+                              <Bike className="w-2.5 h-2.5" />
+                              {Number(store.delivery_fee || 0) === 0
+                                ? "Entrega grátis"
+                                : `Frete ${formatBRL(Number(store.delivery_fee || 0))}`}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">
+                              <Clock className="w-2.5 h-2.5" />
+                              Só retirada
+                            </span>
+                          )
+                        )}
+                      </div>
+
+                      {Array.isArray(store.payment_methods) && store.payment_methods.length > 0 && (
+                        <p className="text-[10px] text-slate-400 font-semibold truncate pt-0.5">
+                          Aceita: {store.payment_methods.join(" • ")}
+                        </p>
                       )}
                     </div>
-                  </div>
-                </Link>
-              );
-            })}
+                  </Link>
+                );
+              })}
           </div>
 
           <div className="flex flex-col sm:flex-row items-center justify-between gap-2 pt-2">

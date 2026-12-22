@@ -28,6 +28,7 @@ export interface PublicNearbyStoreCard {
   delivery_estimate: string | null;
   only_pickup: boolean;
   min_order: number | null;
+  payment_methods: string[];
 }
 
 /**
@@ -182,8 +183,18 @@ export async function GET(req: Request) {
 
       let delivers: boolean | null = null;
       let deliveryFee: number | null = null;
-      let deliveryEstimate: string | null = meta.delivery_time || "30-50 min";
+      // Não inventar tempo estimado se o lojista não informou
+      let deliveryEstimate: string | null =
+        typeof meta.delivery_time === "string" && meta.delivery_time.trim()
+          ? meta.delivery_time.trim()
+          : null;
       let onlyPickup = !hasDeliveryRules;
+
+      const paymentMethods: string[] = Array.isArray(meta.payment_methods)
+        ? meta.payment_methods.filter((m: any) => typeof m === "string" && m.trim())
+        : Array.isArray(profile.payment_methods)
+        ? profile.payment_methods.filter((m: any) => typeof m === "string" && m.trim())
+        : [];
 
       if (userCep) {
         if (hasDeliveryRules) {
@@ -244,7 +255,11 @@ export async function GET(req: Request) {
         delivery_fee: deliveryFee,
         delivery_estimate: deliveryEstimate,
         only_pickup: onlyPickup,
-        min_order: meta.min_order !== undefined ? Number(meta.min_order) : null,
+        min_order:
+          meta.min_order !== undefined && meta.min_order !== null && Number(meta.min_order) > 0
+            ? Number(meta.min_order)
+            : null,
+        payment_methods: paymentMethods,
         _rank: rank,
       });
     }
