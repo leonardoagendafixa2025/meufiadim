@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --font-sans: var(--font-inter), "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-display), "Barlow Condensed", ui-sans-serif, system-ui, sans-serif;
+  --font-editorial: var(--font-editorial), "Playfair Display", Georgia, serif;
+}
+
 :root {
   --space-1: 4px;
   --space-2: 8px;
@@ -13,4 +21,12 @@
 html,
 body {
   overflow-x: clip;
+}
+
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
 }

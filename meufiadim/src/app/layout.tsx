@@ -1,9 +1,20 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Inter, Barlow_Condensed, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import { PWAInstallPrompt } from "@/components/PWAInstallPrompt";
 
-const inter = Inter({ subsets: ["latin"] });
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
+const barlowCondensed = Barlow_Condensed({
+  subsets: ["latin"],
+  weight: ["600", "700", "800", "900"],
+  variable: "--font-display",
+});
+const playfairDisplay = Playfair_Display({
+  subsets: ["latin"],
+  style: ["italic", "normal"],
+  weight: ["500", "600", "700"],
+  variable: "--font-editorial",
+});
 
 export const metadata: Metadata = {
   title: "meufiadim — Compre Agora, Pague Depois!",
@@ -36,7 +47,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="pt-BR" className="scroll-smooth">
+    <html lang="pt-BR" className={`scroll-smooth ${inter.variable} ${barlowCondensed.variable} ${playfairDisplay.variable}`}>
       <body className={`${inter.className} bg-[#F8FAFC] text-slate-900 antialiased touch-manipulation selection:bg-emerald-500 selection:text-white`}>
         {children}
         <PWAInstallPrompt />

@@ -58,6 +58,11 @@ import {
 } from "@/components/store/StoreCustomerAuthModal";
 import { StoreCustomerOrdersModal } from "@/components/store/StoreCustomerOrdersModal";
 import { StoreSellerChatWidget } from "@/components/store/StoreSellerChatWidget";
+import { StoreShowcaseHero } from "@/components/store/StoreShowcaseHero";
+import { StoreEditorialShowcase } from "@/components/store/StoreEditorialShowcase";
+import { StoreProductCard } from "@/components/store/StoreProductCard";
+import { StoreProductModal } from "@/components/store/StoreProductModal";
+import { StoreImpactFooter } from "@/components/store/StoreImpactFooter";
 import { formatPhoneBR } from "@/lib/customer-auth";
 import { parseMagicCartParam, type LoyaltyConfig } from "@/lib/store-features";
 import { isBrowserPushSupported, subscribeBrowserPush } from "@/lib/push-client";
@@ -825,9 +830,9 @@ export default function TenantStorePage() {
 
   return (
     <div
-      className={`min-h-screen transition-colors duration-200 ${
-        isDark ? "bg-[#0B0F19] text-slate-100" : "bg-[#F8FAFC] text-slate-900"
-      } pb-36 font-sans`}
+      className={`min-h-screen transition-colors duration-300 ${
+        isDark ? "dark bg-[#0B0D12] text-slate-100" : "bg-[#F5F3EE] text-slate-900"
+      } font-sans`}
     >
       {/* Toast flutuante de confirmação */}
       {toastMessage && (
@@ -839,9 +844,9 @@ export default function TenantStorePage() {
         </div>
       )}
 
-      {/* 1. BARRA SUPERIOR (Botões Circulares) */}
-      <header className="sticky top-0 z-30 pt-3 pb-2 px-4 sm:px-6 backdrop-blur-md bg-white/70 dark:bg-slate-950/70 border-b border-slate-100 dark:border-slate-800 transition-colors">
-        <div className="max-w-2xl mx-auto flex items-center justify-between gap-2">
+      {/* 1. BARRA SUPERIOR (Botões Circulares + Tema + Conta) */}
+      <header className="sticky top-0 z-30 pt-3 pb-2.5 px-4 sm:px-6 backdrop-blur-xl bg-[#F5F3EE]/80 dark:bg-[#0B0D12]/80 border-b border-slate-200/70 dark:border-white/10 transition-colors">
+        <div className="max-w-6xl mx-auto flex items-center justify-between gap-2">
           {/* Botão circular de voltar à esquerda */}
           <button
             onClick={() => {
@@ -909,129 +914,43 @@ export default function TenantStorePage() {
         </div>
       </header>
 
-      {/* 2. CARD DE CABEÇALHO DA LOJA */}
-      <section className="max-w-2xl mx-auto px-4 mt-6">
-        <div className="bg-white dark:bg-slate-900 rounded-[28px] p-5 sm:p-6 shadow-md shadow-slate-200/50 dark:shadow-none border border-slate-100 dark:border-slate-800 relative">
-          {/* Logo quadrada arredondada sobreposta ao canto superior esquerdo */}
-          <div
-            style={{ borderColor: brandColor }}
-            className="absolute -top-7 left-5 sm:left-6 w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white dark:bg-slate-900 shadow-lg border-2 flex items-center justify-center overflow-hidden ring-4 ring-white dark:ring-slate-900"
-          >
-            {store.logo_url ? (
-              <img
-                src={store.logo_url}
-                alt={store.name}
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <span
-                style={{ color: brandColor }}
-                className="font-black text-2xl tracking-tighter"
-              >
-                {initials}
-              </span>
-            )}
-          </div>
-
-          {/* Indicador de Status Aberto / Fechado (Alinhado à direita no topo) */}
-          <div className="flex justify-end items-center mb-3">
-            {isOpen ? (
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-widest text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 px-2.5 py-1 rounded-full border border-emerald-200/60 dark:border-emerald-800/50">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                Aberto Agora
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-widest text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/50 px-2.5 py-1 rounded-full border border-rose-200/60 dark:border-rose-800/50">
-                <span className="w-2 h-2 rounded-full bg-rose-500" />
-                Fechado
-              </span>
-            )}
-          </div>
-
-          {/* Nome da Loja em destaque */}
-          <div className="mt-4">
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-white uppercase">
-              {store.name}
-            </h1>
-          </div>
-
-          {/* Linha de Chips Informativos */}
-          <div className="flex flex-wrap items-center gap-2 mt-3 text-xs font-semibold text-slate-600 dark:text-slate-300">
-            {/* Tempo */}
-            <div className="inline-flex items-center gap-1 bg-slate-50 dark:bg-slate-800/80 px-2.5 py-1 rounded-full border border-slate-200/70 dark:border-slate-700/60">
-              <Clock className="w-3.5 h-3.5 text-slate-400" />
-              <span>{deliveryTime}</span>
-            </div>
-
-            {/* Taxa a partir de & Botão Calcular Frete */}
-            <button
-              type="button"
-              onClick={() => {
-                setFreightModalOpen(true);
-                setModalFreightResult(null);
-                setModalCepInput("");
-              }}
-              className="inline-flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-700/80 px-2.5 py-1 rounded-full border border-slate-200/70 dark:border-slate-700/60 active:scale-95 transition"
-              title="Clique para calcular o frete para seu CEP"
-            >
-              <Bike className="w-3.5 h-3.5 text-slate-400" />
-              <span>
-                {startingDeliveryFee !== null
-                  ? `A partir de ${formatBRL(startingDeliveryFee)}`
-                  : "Frete a calcular"}
-              </span>
-              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-black underline">
-                Calcular
-              </span>
-            </button>
-
-            {/* Pedido mínimo */}
-            {minOrder > 0 && (
-              <div className="inline-flex items-center gap-1 bg-slate-50 dark:bg-slate-800/80 px-2.5 py-1 rounded-full border border-slate-200/70 dark:border-slate-700/60">
-                <span>Mín {formatBRL(minOrder)}</span>
-              </div>
-            )}
-          </div>
-
-          {/* Seletor Segmentado: ENTREGA x RETIRADA */}
-          <div className="w-full bg-slate-100 dark:bg-slate-800/90 p-1.5 rounded-2xl flex gap-1.5 mt-5">
-            <button
-              onClick={() => setDeliveryType("entrega")}
-              className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all duration-150 ${
-                deliveryType === "entrega"
-                  ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm shadow-slate-300/40"
-                  : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-              }`}
-            >
-              <Bike className="w-4 h-4 stroke-[2]" />
-              <span>Entrega</span>
-            </button>
-
-            <button
-              onClick={() => setDeliveryType("retirada")}
-              className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all duration-150 ${
-                deliveryType === "retirada"
-                  ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm shadow-slate-300/40"
-                  : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-              }`}
-            >
-              <StoreIcon className="w-4 h-4 stroke-[2]" />
-              <span>Retirada</span>
-            </button>
-          </div>
-        </div>
-      </section>
+      {/* 2. HERO VITRINE CINEMATOGRÁFICO (cor dinâmica, watermark e seletor circular) */}
+      <StoreShowcaseHero
+        storeName={store.name}
+        storeLogoUrl={store.logo_url}
+        initials={initials}
+        brandColor={brandColor}
+        isDark={isDark}
+        isOpen={isOpen}
+        deliveryTime={deliveryTime}
+        minOrder={minOrder}
+        startingDeliveryFee={startingDeliveryFee}
+        deliveryType={deliveryType}
+        onChangeDeliveryType={setDeliveryType}
+        onOpenFreightModal={() => {
+          setFreightModalOpen(true);
+          setModalFreightResult(null);
+          setModalCepInput("");
+        }}
+        featuredProducts={featuredProducts}
+        allProducts={products}
+        onAddToCart={(p) => addToCart(p)}
+        onInspectProduct={(p) => {
+          setSelectedProductDetails(p);
+          setModalQty(1);
+        }}
+      />
 
       {/* 3. BARRA DE BUSCA */}
-      <section className="max-w-2xl mx-auto px-4 mt-5">
-        <div className="relative bg-white dark:bg-slate-900 rounded-2xl shadow-sm shadow-slate-200/50 dark:shadow-none border border-slate-200/80 dark:border-slate-800 focus-within:ring-4 focus-within:ring-emerald-500/10 focus-within:border-emerald-500 transition-all flex items-center">
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 mt-6">
+        <div className="max-w-xl relative bg-white dark:bg-slate-900 rounded-full shadow-sm shadow-slate-300/40 dark:shadow-none border border-slate-200/80 dark:border-slate-800 focus-within:ring-4 focus-within:ring-emerald-500/10 focus-within:border-emerald-500 transition-all flex items-center">
           <Search className="w-4 h-4 text-slate-400 absolute left-4 pointer-events-none stroke-[2]" />
           <input
             type="text"
-            placeholder="Você está com fome de quê?"
+            placeholder="O que você procura hoje?"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-11 pr-10 py-3.5 bg-transparent rounded-2xl text-xs sm:text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
+            className="w-full pl-11 pr-10 py-3.5 bg-transparent rounded-full text-xs sm:text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
           />
           {search && (
             <button
@@ -1046,12 +965,12 @@ export default function TenantStorePage() {
 
       {/* 4. "EXPLORE O CARDÁPIO" (Carrossel Horizontal de Categorias) */}
       {categories.length > 0 && (
-        <section className="max-w-2xl mx-auto px-4 mt-6">
-          <h2 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider mb-3">
+        <section className="max-w-6xl mx-auto px-4 sm:px-6 mt-7">
+          <h2 className="font-display font-black text-xl sm:text-2xl text-slate-900 dark:text-white uppercase tracking-tight mb-3">
             Explore o cardápio
           </h2>
 
-          <div className="flex gap-2.5 overflow-x-auto pb-2 -mx-4 px-4 scrollbar-none snap-x">
+          <div className="flex gap-2.5 overflow-x-auto pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 scrollbar-none snap-x">
             {categories.map((cat) => {
               const iconInfo = getCategoryIcon(cat, categoryIconsMap[cat]);
               const IconComponent = iconInfo.icon;
@@ -1061,10 +980,10 @@ export default function TenantStorePage() {
                 <button
                   key={cat}
                   onClick={() => scrollToCategory(cat)}
-                  className={`snap-start min-w-[82px] max-w-[96px] bg-white dark:bg-slate-900 rounded-2xl p-2.5 flex flex-col items-center justify-center border transition-all duration-150 active:scale-95 shadow-xs ${
+                  className={`snap-start min-w-[88px] sm:min-w-[100px] bg-white dark:bg-slate-900 rounded-2xl p-2.5 flex flex-col items-center justify-center border transition-all duration-150 active:scale-95 shadow-xs ${
                     isSelected
-                      ? "border-emerald-500 ring-2 ring-emerald-500/20 shadow-md"
-                      : "border-slate-200/70 dark:border-slate-800 hover:border-slate-300 hover:shadow-xs"
+                      ? "border-emerald-500 ring-2 ring-emerald-500/20 shadow-md -translate-y-0.5"
+                      : "border-slate-200/70 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-sm"
                   }`}
                 >
                   <div
@@ -1082,96 +1001,21 @@ export default function TenantStorePage() {
         </section>
       )}
 
-      {/* 5. SEÇÃO "DESTAQUES" (Selo EM ALTA com ícone de fogo) */}
-      {featuredProducts.length > 0 && (
-        <section className="max-w-2xl mx-auto px-4 mt-6">
-          <div className="flex items-center justify-between mb-2">
-            <div>
-              <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 px-2 py-0.5 rounded-full border border-amber-200/80 dark:border-amber-800/60 mb-1">
-                <Flame className="w-3 h-3 text-amber-500 fill-amber-500" />
-                Em Alta
-              </span>
-              <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-1.5">
-                <span>Destaques</span>
-                <Flame className="w-4 h-4 text-amber-500 fill-amber-500" />
-              </h2>
-            </div>
-            <span className="text-xs font-bold text-slate-400">
-              {featuredProducts.length} {featuredProducts.length === 1 ? "item" : "itens"}
-            </span>
-          </div>
+      {/* 5. SEÇÃO "DESTAQUES" EDITORIAL */}
+      <StoreEditorialShowcase
+        products={featuredProducts}
+        isDark={isDark}
+        onInspectProduct={(p) => {
+          setSelectedProductDetails(p);
+          setModalQty(1);
+        }}
+        onAddToCart={(p) => addToCart(p)}
+      />
 
-          {/* Carrossel de Destaques */}
-          <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4 scrollbar-none snap-x">
-            {featuredProducts.map((p) => {
-              return (
-                <div
-                  key={`feat-${p.id}`}
-                  onClick={() => {
-                    setSelectedProductDetails(p);
-                    setModalQty(1);
-                  }}
-                  className="snap-start min-w-[220px] sm:min-w-[240px] bg-white dark:bg-slate-900 rounded-3xl p-3.5 border border-slate-200/80 dark:border-slate-800 shadow-sm shadow-slate-200/50 dark:shadow-none hover:shadow-md transition-all cursor-pointer relative group flex flex-col justify-between"
-                >
-                  {/* Selo TOP com Estrela */}
-                  <div className="absolute top-4 right-4 z-10">
-                    <span className="inline-flex items-center gap-1 bg-amber-400 text-slate-900 text-[10px] font-black uppercase px-2 py-0.5 rounded-full shadow-xs">
-                      <Star className="w-3 h-3 fill-slate-900" />
-                      TOP
-                    </span>
-                  </div>
-
-                  {/* Foto do Destaque */}
-                  <div className="w-full aspect-[4/3] rounded-2xl bg-slate-100 dark:bg-slate-800 overflow-hidden relative mb-3">
-                    {p.image_url ? (
-                      <img
-                        src={p.image_url}
-                        alt={p.name}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex flex-col items-center justify-center p-3 text-center bg-slate-50 dark:bg-slate-800">
-                        <Package className="w-8 h-8 text-slate-300 stroke-[1.5] mb-1" />
-                        <span className="text-[10px] font-bold text-slate-400 line-clamp-1">
-                          {p.name}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-
-                  <div>
-                    <h3 className="font-extrabold text-sm text-slate-900 dark:text-white line-clamp-1 group-hover:text-emerald-600 transition-colors">
-                      {p.name}
-                    </h3>
-                    <div className="flex items-center justify-between mt-2">
-                      <span className="font-black text-base text-slate-900 dark:text-white">
-                        {formatBRL(p.price)}
-                      </span>
-
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          addToCart(p);
-                        }}
-                        style={{ backgroundColor: brandColor }}
-                        className="w-8 h-8 rounded-full text-white flex items-center justify-center shadow-md active:scale-90 hover:scale-105 transition-transform"
-                        aria-label="Adicionar destaque"
-                      >
-                        <Plus className="w-4 h-4 stroke-[2.5]" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {/* 6. LISTAS DE PRODUTOS POR CATEGORIA (Grade de 2 Colunas) */}
-      <main className="max-w-2xl mx-auto px-4 mt-8 space-y-8">
+      {/* 6. LISTAS DE PRODUTOS POR CATEGORIA (Grid Responsivo Editorial) */}
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 mt-12 space-y-12">
         {filteredProducts.length === 0 ? (
-          <div className="bg-white dark:bg-slate-900 rounded-[28px] p-10 text-center border border-slate-200/70 dark:border-slate-800 shadow-sm">
+          <div className="bg-white dark:bg-slate-900 rounded-[28px] p-12 text-center border border-slate-200/70 dark:border-slate-800 shadow-sm">
             <div className="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto mb-3 text-slate-400">
               <Package className="w-7 h-7 stroke-[1.75]" />
             </div>
@@ -1188,7 +1032,6 @@ export default function TenantStorePage() {
             if (categoryItems.length === 0) return null;
 
             const catIcon = getCategoryIcon(categoryName, categoryIconsMap[categoryName]);
-            const CategoryIconComponent = catIcon.icon;
 
             return (
               <section
@@ -1196,96 +1039,36 @@ export default function TenantStorePage() {
                 id={`cat-section-${categoryName}`}
                 className="scroll-mt-24"
               >
-                {/* Cabeçalho da categoria com ícone, nome e contador à direita */}
-                <div className="flex items-center justify-between pb-3 border-b border-slate-200/80 dark:border-slate-800 mb-3.5">
-                  <div className="flex items-center gap-2">
-                    <span className="text-lg">{catIcon.emoji}</span>
-                    <h2 className="text-sm sm:text-base font-black text-slate-900 dark:text-white uppercase tracking-wider">
+                {/* Cabeçalho da categoria com tipografia display */}
+                <div className="flex items-end justify-between pb-3 border-b border-slate-300/60 dark:border-slate-800 mb-5">
+                  <div className="flex items-center gap-2.5">
+                    <span className="text-xl">{catIcon.emoji}</span>
+                    <h2 className="font-display font-black text-2xl sm:text-3xl text-slate-900 dark:text-white uppercase tracking-tight leading-none">
                       {categoryName}
                     </h2>
                   </div>
-                  <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                  <span className="text-[11px] font-black text-slate-400 uppercase tracking-widest">
                     {categoryItems.length}{" "}
                     {categoryItems.length === 1 ? "ITEM" : "ITENS"}
                   </span>
                 </div>
 
-                {/* Grade de 2 colunas no celular e tablet */}
-                <div className="grid grid-cols-2 gap-3 sm:gap-4">
-                  {categoryItems.map((p) => {
-                    const outOfStock = p.stock <= 0;
-
-                    return (
-                      <div
-                        key={p.id}
-                        onClick={() => {
-                          setSelectedProductDetails(p);
-                          setModalQty(1);
-                        }}
-                        className="group bg-white dark:bg-slate-900 rounded-3xl p-3 sm:p-3.5 border border-slate-200/80 dark:border-slate-800 shadow-sm shadow-slate-200/50 dark:shadow-none hover:shadow-md transition-all duration-200 flex flex-col justify-between cursor-pointer relative"
-                      >
-                        {/* Topo do Card: Nome do Produto */}
-                        <div className="min-h-[38px] mb-2 pr-1">
-                          <h3 className="font-extrabold text-xs sm:text-sm text-slate-900 dark:text-slate-100 line-clamp-2 leading-tight uppercase group-hover:text-emerald-600 transition-colors">
-                            {p.name}
-                          </h3>
-                        </div>
-
-                        {/* Base do Card: Preço à esquerda e Foto quadrada com botão '+' à direita */}
-                        <div className="flex items-end justify-between gap-2 mt-auto">
-                          {/* Preço */}
-                          <div className="min-w-0 pb-1">
-                            <span className="font-black text-xs sm:text-sm text-slate-900 dark:text-white tracking-tight block">
-                              {formatBRL(p.price)}
-                            </span>
-                          </div>
-
-                          {/* Foto quadrada arredondada com botão circular '+' sobreposto */}
-                          <div className="relative shrink-0">
-                            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-slate-50 dark:bg-slate-800 overflow-hidden flex items-center justify-center border border-slate-100 dark:border-slate-800/80">
-                              {p.image_url ? (
-                                <img
-                                  src={p.image_url}
-                                  alt={p.name}
-                                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                                />
-                              ) : (
-                                <div className="p-2 text-center flex flex-col items-center justify-center">
-                                  <span className="text-[11px] font-black uppercase text-slate-400 line-clamp-2 leading-none">
-                                    {p.name}
-                                  </span>
-                                </div>
-                              )}
-
-                              {outOfStock && (
-                                <div className="absolute inset-0 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center">
-                                  <span className="bg-white text-slate-900 text-[9px] font-black px-1.5 py-0.5 rounded-full">
-                                    Esgotado
-                                  </span>
-                                </div>
-                              )}
-                            </div>
-
-                            {/* Botão circular '+' sobreposto ao canto inferior direito da foto */}
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                if (!outOfStock) addToCart(p);
-                              }}
-                              disabled={outOfStock}
-                              style={{
-                                backgroundColor: outOfStock ? "#CBD5E1" : brandColor,
-                              }}
-                              className="absolute -bottom-1 -right-1 w-7 h-7 sm:w-8 sm:h-8 rounded-full text-white flex items-center justify-center shadow-md active:scale-90 hover:scale-110 transition-transform disabled:cursor-not-allowed"
-                              aria-label={`Adicionar ${p.name}`}
-                            >
-                              <Plus className="w-4 h-4 stroke-[2.5]" />
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
+                {/* Grade responsiva: 2 cols no celular, 3 no tablet, 4 no desktop */}
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
+                  {categoryItems.map((p, idx) => (
+                    <StoreProductCard
+                      key={p.id}
+                      product={p}
+                      index={idx}
+                      brandColor={brandColor}
+                      isDark={isDark}
+                      onInspect={(item) => {
+                        setSelectedProductDetails(item);
+                        setModalQty(1);
+                      }}
+                      onAdd={(item) => addToCart(item)}
+                    />
+                  ))}
                 </div>
               </section>
             );
@@ -1322,99 +1105,15 @@ export default function TenantStorePage() {
         </div>
       )}
 
-      {/* 8. MODAL DE DETALHES DO PRODUTO */}
-      {selectedProductDetails && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-slate-900 w-full sm:max-w-md rounded-t-[32px] sm:rounded-[32px] overflow-hidden shadow-2xl border border-slate-100 dark:border-slate-800 ring-1 ring-black/10 flex flex-col max-h-[90vh]">
-            {/* Foto grande do Produto */}
-            <div className="relative aspect-[16/10] bg-slate-100 dark:bg-slate-800 flex items-center justify-center overflow-hidden">
-              {selectedProductDetails.image_url ? (
-                <img
-                  src={selectedProductDetails.image_url}
-                  alt={selectedProductDetails.name}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <div className="flex flex-col items-center justify-center text-slate-400 p-6">
-                  <Package className="w-12 h-12 stroke-[1.5] mb-2" />
-                  <span className="text-xs font-bold uppercase">{selectedProductDetails.name}</span>
-                </div>
-              )}
-
-              <button
-                onClick={() => setSelectedProductDetails(null)}
-                className="absolute top-3 right-3 w-9 h-9 rounded-full bg-black/50 text-white flex items-center justify-center hover:bg-black/70 transition"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-5 sm:p-6 flex-1 overflow-y-auto space-y-4">
-              <div>
-                <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">
-                  {selectedProductDetails.category || "Geral"}
-                </span>
-                <h3 className="text-xl font-black text-slate-900 dark:text-white mt-0.5">
-                  {selectedProductDetails.name}
-                </h3>
-                <p className="text-lg font-black text-slate-900 dark:text-emerald-400 mt-1">
-                  {formatBRL(selectedProductDetails.price)}
-                </p>
-              </div>
-
-              {selectedProductDetails.description && (
-                <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-medium bg-slate-50 dark:bg-slate-800/50 p-3.5 rounded-2xl border border-slate-100 dark:border-slate-800">
-                  {selectedProductDetails.description}
-                </p>
-              )}
-
-              {/* Seletor de Quantidade */}
-              <div className="flex items-center justify-between pt-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  Quantidade
-                </span>
-                <div className="flex items-center bg-slate-100 dark:bg-slate-800 rounded-2xl p-1 gap-2">
-                  <button
-                    onClick={() => setModalQty((q) => Math.max(1, q - 1))}
-                    className="w-8 h-8 rounded-xl bg-white dark:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 active:scale-95 shadow-xs"
-                  >
-                    <Minus className="w-4 h-4" />
-                  </button>
-                  <span className="font-black text-sm w-6 text-center text-slate-900 dark:text-white">
-                    {modalQty}
-                  </span>
-                  <button
-                    onClick={() => setModalQty((q) => Math.min(selectedProductDetails.stock || 99, q + 1))}
-                    className="w-8 h-8 rounded-xl bg-white dark:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 active:scale-95 shadow-xs"
-                  >
-                    <Plus className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div className="p-4 sm:p-5 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900">
-              <button
-                onClick={() => {
-                  addToCart(selectedProductDetails, modalQty);
-                  setSelectedProductDetails(null);
-                }}
-                disabled={selectedProductDetails.stock <= 0}
-                style={{
-                  backgroundColor:
-                    selectedProductDetails.stock <= 0 ? "#CBD5E1" : brandColor,
-                }}
-                className="w-full text-white py-4 rounded-2xl font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-black/15 active:scale-[0.98] transition-all"
-              >
-                <Plus className="w-5 h-5 stroke-[2.5]" />
-                <span>
-                  Adicionar • {formatBRL(selectedProductDetails.price * modalQty)}
-                </span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* 8. MODAL DE DETALHES DO PRODUTO (Estilo "MAKE IT YOURS") */}
+      <StoreProductModal
+        product={selectedProductDetails}
+        qty={modalQty}
+        isDark={isDark}
+        onChangeQty={setModalQty}
+        onClose={() => setSelectedProductDetails(null)}
+        onAdd={(prod, q) => addToCart(prod, q)}
+      />
 
       {/* MODAL DE CÁLCULO DE FRETE POR CEP NO CABEÇALHO */}
       {freightModalOpen && (
@@ -2304,15 +2003,15 @@ export default function TenantStorePage() {
         />
       )}
 
-      {/* RODAPÉ */}
-      <footer className="py-8 text-center text-xs text-slate-400 flex flex-col sm:flex-row items-center justify-center gap-2">
-        <div className="flex items-center gap-2">
-          <span>Tecnologia oficial</span>
-          <img src="/logo.png" alt="meufiadim" className="h-6 w-auto inline-block" />
-        </div>
-        <span className="hidden sm:inline text-slate-300 dark:text-slate-700">•</span>
-        <span>Compre Agora, Pague Depois!</span>
-      </footer>
+      {/* RODAPÉ DE IMPACTO (Nome gigante colorido) */}
+      <div className={totalItems > 0 ? "pb-24 bg-[#0A0B0F]" : ""}>
+        <StoreImpactFooter
+          storeName={store.name}
+          whatsapp={store.whatsapp}
+          isOpen={isOpen}
+          deliveryTime={deliveryTime}
+        />
+      </div>
     </div>
   );
 }
