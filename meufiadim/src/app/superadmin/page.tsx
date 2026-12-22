@@ -300,6 +300,12 @@ export default function SuperAdminPage() {
   const CAMPAIGN_TEMPLATES = useMemo(
     () => [
       {
+        id: "infinitetag_novidades",
+        tag: "Super Novidade",
+        title: "Novo: InfiniteTag, Horários e Equipe",
+        message: `Olá, equipe da *{nome_loja}*! 🚀✨\n\nO *MeuFiadim* acabou de liberar grandes novidades para turbinar suas vendas e facilitar seu dia a dia:\n\n💳 *Sua própria InfiniteTag (Opcional)*\nReceba pedidos e fiado direto na sua conta *InfinitePay* (Pix e Cartão). Ative na aba *Fatura → Pagamentos*.\n\n⏰ *Horário Automático de Funcionamento*\nDefina horários por dia, intervalos e folgas/feriados. A loja abre e fecha sozinha!\n\n👥 *Acesso de Funcionários (Equipe)*\nCadastre sua equipe para avançar pedidos e atualizar estoque, sem liberar relatórios, Pix ou configurações.\n\n📍 *Busca de Lojas por CEP na Home*\nAtive *"Aparecer na lista de lojas"* na aba *Frete* para clientes perto de você encontrarem sua loja.\n\n🛍️ *Meu Fiado & Pedir de Novo*\nSeus clientes agora acompanham o fiado com Pix parcial e repetem pedidos anteriores em 1 toque!\n\nAcesse seu painel e confira:\n👉 {link_loja}`,
+      },
+      {
         id: "novidade",
         tag: "Atualização",
         title: "Novidades na Plataforma",
