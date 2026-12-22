@@ -1000,7 +1000,7 @@ export default function SuperAdminPage() {
           whatsapp: createWhatsapp.trim(),
           pix_key: createPixKey.trim() || null,
           pix_city: createPixCity.trim() || "BRASILIA",
-          commission_rate: Number(createCommission) || 5.0,
+          commission_rate: Number(createCommission) || 10.0,
           billing_cycle: createCycle,
         }),
       });
@@ -1063,7 +1063,7 @@ export default function SuperAdminPage() {
         whatsapp: editWhatsapp.replace(/\D/g, ""),
         pix_key: editPixKey.trim() || null,
         pix_city: editPixCity.trim() || "BRASILIA",
-        commission_rate: Number(editCommission) || 5.0,
+        commission_rate: Number(editCommission) || 10.0,
         billing_cycle: editCycle,
         status: editStatus,
       };
@@ -1701,6 +1701,11 @@ export default function SuperAdminPage() {
                       <div className="flex flex-wrap items-center gap-2.5 text-xs">
                         <span className="bg-purple-50 text-purple-900 font-bold px-3 py-1.5 rounded-xl border border-purple-200/60">
                           Comissão: <strong>{s.commission_rate}%</strong>
+                          {Number(s.commission_rate) !== 10 && (
+                            <span className="ml-1.5 text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
+                              personalizada
+                            </span>
+                          )}
                         </span>
                         <span className="bg-slate-100 text-slate-700 font-semibold px-3 py-1.5 rounded-xl">
                           Ciclo: {s.billing_cycle === "weekly" ? "Semanal" : "Mensal"}
@@ -3012,6 +3017,7 @@ export default function SuperAdminPage() {
                               <span className="font-black text-sm text-slate-900">{s.name}</span>
                               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
                                 Taxa {s.commission_rate}%
+                                {Number(s.commission_rate) !== 10 && " (personalizada)"}
                               </span>
                               {s.status === "blocked" && (
                                 <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">

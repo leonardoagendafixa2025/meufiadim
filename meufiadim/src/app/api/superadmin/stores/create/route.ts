@@ -121,7 +121,7 @@ export async function POST(req: Request) {
         whatsapp: (whatsapp || "").replace(/\D/g, ""),
         pix_key: pix_key?.trim() || null,
         pix_city: pix_city?.trim() || "BRASILIA",
-        commission_rate: Number(commission_rate) || 5.0,
+        commission_rate: Number(commission_rate) || 10.0,
         billing_cycle: billing_cycle === "monthly" ? "monthly" : "weekly",
         status: "active",
       })

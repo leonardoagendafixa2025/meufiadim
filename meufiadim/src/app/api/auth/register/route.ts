@@ -36,6 +36,7 @@ export async function POST(req: Request) {
         name: storeName.trim(),
         slug: finalSlug,
         whatsapp: (whatsapp || "").replace(/\D/g, ""),
+        commission_rate: 10.0,
       })
       .select()
       .single();

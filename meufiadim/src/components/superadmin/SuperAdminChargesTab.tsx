@@ -189,6 +189,7 @@ export function SuperAdminChargesTab({
       const token = await getToken();
       const res = await fetch("/api/superadmin/charges", {
         headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(10000),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -614,12 +615,23 @@ export function SuperAdminChargesTab({
       {/* LISTAGEM DE COBRANÇAS */}
       <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
         {loading ? (
-          <div className="p-12 text-center text-slate-400 text-xs font-bold flex flex-col items-center gap-2">
+          <div className="p-6 text-center text-slate-400 text-xs font-bold flex flex-col items-center gap-2">
             <Loader2 className="w-6 h-6 animate-spin text-purple-600" />
             <span>Carregando cobranças InfinitePay...</span>
           </div>
+        ) : errorMsg ? (
+          <div className="p-6 text-center text-rose-700 text-xs font-bold flex flex-col items-center gap-2">
+            <span>{errorMsg}</span>
+            <button
+              type="button"
+              onClick={() => loadCharges()}
+              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs"
+            >
+              Tentar novamente
+            </button>
+          </div>
         ) : filteredCharges.length === 0 ? (
-          <div className="p-12 text-center text-slate-400 text-xs font-bold">
+          <div className="p-6 text-center text-slate-400 text-xs font-bold">
             Nenhuma cobrança encontrada com os filtros atuais.
           </div>
         ) : (
