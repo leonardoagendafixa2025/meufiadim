@@ -65,7 +65,7 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const { target, title, message, testPhone } = body;
+    const { target, title, message, testPhone, storeIds } = body;
 
     if (!message || typeof message !== "string" || !message.trim()) {
       return NextResponse.json(
@@ -143,6 +143,17 @@ export async function POST(req: Request) {
       query = query.eq("status", "active");
     } else if (target === "blocked") {
       query = query.eq("status", "blocked");
+    } else if (target === "selected") {
+      const cleanStoreIds = Array.isArray(storeIds)
+        ? storeIds.filter((id): id is string => typeof id === "string" && id.trim().length > 0)
+        : [];
+      if (cleanStoreIds.length === 0) {
+        return NextResponse.json(
+          { error: "Selecione pelo menos uma loja para enviar a campanha." },
+          { status: 400 }
+        );
+      }
+      query = query.in("id", cleanStoreIds);
     }
 
     const { data: storesList, error: storesError } = await query;
@@ -249,7 +260,13 @@ export async function POST(req: Request) {
           ? "Todas as Lojas"
           : target === "active"
           ? "Lojas Ativas"
-          : "Lojas Bloqueadas",
+          : target === "blocked"
+          ? "Lojas Bloqueadas"
+          : target === "selected"
+          ? eligibleStores.length === 1
+            ? `Loja: ${eligibleStores[0].name}`
+            : `${eligibleStores.length} lojas selecionadas`
+          : "Lojas Selecionadas",
       message_preview: message.slice(0, 160) + (message.length > 160 ? "..." : ""),
       full_message: message,
       total_target: eligibleStores.length,

@@ -270,8 +270,10 @@ export default function SuperAdminPage() {
 
   // Campanhas & Comunicados para Lojistas
   const [campaignTarget, setCampaignTarget] = useState<
-    "all" | "active" | "blocked" | "test"
+    "all" | "active" | "blocked" | "selected" | "test"
   >("all");
+  const [selectedCampaignStoreIds, setSelectedCampaignStoreIds] = useState<string[]>([]);
+  const [campaignStoreSearch, setCampaignStoreSearch] = useState("");
   const [campaignTitle, setCampaignTitle] = useState("");
   const [campaignMessage, setCampaignMessage] = useState("");
   const [campaignTestPhone, setCampaignTestPhone] = useState("");
@@ -367,6 +369,10 @@ export default function SuperAdminPage() {
 
   // Loja de exemplo para a prévia em tempo real
   const previewStore = useMemo(() => {
+    if (campaignTarget === "selected" && selectedCampaignStoreIds.length > 0) {
+      const picked = stores.find((s) => s.id === selectedCampaignStoreIds[0]);
+      if (picked) return picked;
+    }
     if (stores && stores.length > 0) {
       return stores[0];
     }
@@ -376,7 +382,7 @@ export default function SuperAdminPage() {
       commission_rate: 8,
       whatsapp: adminWhatsapp || "31999999999",
     };
-  }, [stores, adminWhatsapp]);
+  }, [stores, adminWhatsapp, campaignTarget, selectedCampaignStoreIds]);
 
   // Mensagem interpolada para exibição no WhatsApp Mockup
   const previewRenderedText = useMemo(() => {
@@ -403,8 +409,28 @@ export default function SuperAdminPage() {
     if (campaignTarget === "blocked") {
       return stores.filter((s) => s.status === "blocked" && s.whatsapp).length;
     }
+    if (campaignTarget === "selected") {
+      return stores.filter((s) => selectedCampaignStoreIds.includes(s.id) && s.whatsapp).length;
+    }
     return stores.filter((s) => s.whatsapp).length;
-  }, [campaignTarget, stores]);
+  }, [campaignTarget, stores, selectedCampaignStoreIds]);
+
+  const filteredCampaignStores = useMemo(() => {
+    const q = campaignStoreSearch.trim().toLowerCase();
+    if (!q) return stores;
+    return stores.filter(
+      (s) =>
+        (s.name || "").toLowerCase().includes(q) ||
+        (s.slug || "").toLowerCase().includes(q) ||
+        (s.whatsapp || "").includes(q)
+    );
+  }, [stores, campaignStoreSearch]);
+
+  function toggleCampaignStore(storeId: string) {
+    setSelectedCampaignStoreIds((prev) =>
+      prev.includes(storeId) ? prev.filter((id) => id !== storeId) : [...prev, storeId]
+    );
+  }
 
   function insertTag(tag: string) {
     setCampaignMessage((prev) => `${prev}${prev ? " " : ""}${tag}`);
@@ -554,6 +580,10 @@ export default function SuperAdminPage() {
       showToast("Escreva a mensagem do comunicado antes de disparar.", "error");
       return;
     }
+    if (campaignTarget === "selected" && selectedCampaignStoreIds.length === 0) {
+      showToast("Selecione pelo menos uma loja para enviar a campanha.", "error");
+      return;
+    }
     if (targetStoreCount === 0) {
       showToast("Nenhum lojista encontrado para o público selecionado.", "error");
       return;
@@ -572,6 +602,7 @@ export default function SuperAdminPage() {
         },
         body: JSON.stringify({
           target: campaignTarget,
+          storeIds: campaignTarget === "selected" ? selectedCampaignStoreIds : undefined,
           title: campaignTitle || "Comunicado Oficial",
           message: campaignMessage,
         }),
@@ -2025,7 +2056,7 @@ export default function SuperAdminPage() {
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 {/* Opção: Todas as Lojas */}
                 <button
                   type="button"
@@ -2128,6 +2159,40 @@ export default function SuperAdminPage() {
                   </div>
                 </button>
 
+                {/* Opção: Lojas Específicas */}
+                <button
+                  type="button"
+                  onClick={() => setCampaignTarget("selected")}
+                  className={`p-4 rounded-2xl text-left border transition-all duration-150 flex flex-col justify-between gap-3 ${
+                    campaignTarget === "selected"
+                      ? "ring-2 ring-purple-600 bg-purple-50/60 border-purple-300 shadow-xs"
+                      : "bg-white border-slate-200/80 hover:border-slate-300 hover:bg-slate-50/50"
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span
+                      className={`p-2 rounded-xl ${
+                        campaignTarget === "selected"
+                          ? "bg-amber-500 text-white"
+                          : "bg-slate-100 text-slate-600"
+                      }`}
+                    >
+                      <Users className="w-4 h-4" />
+                    </span>
+                    <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700">
+                      {selectedCampaignStoreIds.length} selec.
+                    </span>
+                  </div>
+                  <div>
+                    <strong className="block text-sm font-extrabold text-slate-900">
+                      Lojas Específicas
+                    </strong>
+                    <span className="text-xs text-slate-500 block mt-0.5 leading-snug">
+                      Escolha 1 ou mais lojas manualmente.
+                    </span>
+                  </div>
+                </button>
+
                 {/* Opção: Disparo de Teste */}
                 <button
                   type="button"
@@ -2162,6 +2227,92 @@ export default function SuperAdminPage() {
                   </div>
                 </button>
               </div>
+
+              {campaignTarget === "selected" && (
+                <div className="mt-4 p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <input
+                      type="text"
+                      value={campaignStoreSearch}
+                      onChange={(e) => setCampaignStoreSearch(e.target.value)}
+                      placeholder="Buscar loja por nome, slug ou WhatsApp..."
+                      className="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    />
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedCampaignStoreIds(
+                            filteredCampaignStores.filter((s) => s.whatsapp).map((s) => s.id)
+                          )
+                        }
+                        className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
+                      >
+                        Selecionar todas
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedCampaignStoreIds([])}
+                        className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-500 hover:bg-slate-100 transition"
+                      >
+                        Limpar
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="max-h-56 overflow-y-auto space-y-1.5 pr-1">
+                    {filteredCampaignStores.length === 0 ? (
+                      <p className="text-xs text-slate-500 text-center py-4">
+                        Nenhuma loja encontrada para a busca.
+                      </p>
+                    ) : (
+                      filteredCampaignStores.map((store) => {
+                        const hasWhatsapp = Boolean(store.whatsapp && store.whatsapp.replace(/\D/g, "").length >= 10);
+                        const checked = selectedCampaignStoreIds.includes(store.id);
+                        return (
+                          <label
+                            key={store.id}
+                            className={`flex items-center justify-between gap-3 p-2.5 rounded-xl border text-xs transition ${
+                              !hasWhatsapp
+                                ? "bg-slate-100/70 border-slate-200 opacity-60 cursor-not-allowed"
+                                : checked
+                                ? "bg-purple-50/70 border-purple-300 cursor-pointer"
+                                : "bg-white border-slate-200 hover:border-slate-300 cursor-pointer"
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                disabled={!hasWhatsapp}
+                                onChange={() => toggleCampaignStore(store.id)}
+                                className="w-4 h-4 rounded accent-purple-600 shrink-0"
+                              />
+                              <div className="min-w-0">
+                                <span className="font-bold text-slate-900 block truncate">
+                                  {store.name}
+                                </span>
+                                <span className="text-[11px] text-slate-500 block truncate">
+                                  /{store.slug} • {hasWhatsapp ? store.whatsapp : "Sem WhatsApp válido"}
+                                </span>
+                              </div>
+                            </div>
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                                store.status === "active"
+                                  ? "bg-emerald-50 text-emerald-700"
+                                  : "bg-rose-50 text-rose-700"
+                              }`}
+                            >
+                              {store.status === "active" ? "Ativa" : "Bloqueada"}
+                            </span>
+                          </label>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Passo 2: Modelos Prontos de Comunicação */}
@@ -3647,6 +3798,10 @@ export default function SuperAdminPage() {
                     ? "Lojas Ativas"
                     : campaignTarget === "blocked"
                     ? "Lojas Bloqueadas"
+                    : campaignTarget === "selected"
+                    ? targetStoreCount === 1
+                      ? "1 Loja Selecionada"
+                      : `${targetStoreCount} Lojas Selecionadas`
                     : "Ambiente de Teste"}
                 </span>
               </div>
