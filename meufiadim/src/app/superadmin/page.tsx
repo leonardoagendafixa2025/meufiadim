@@ -302,6 +302,12 @@ export default function SuperAdminPage() {
   const CAMPAIGN_TEMPLATES = useMemo(
     () => [
       {
+        id: "score_e_combos_novidade",
+        tag: "Novidade",
+        title: "Novo: Score/Limite de Fiado e Kits/Combos",
+        message: `Olá, equipe da *{nome_loja}*! 🚀✨\n\nAcabamos de liberar duas novidades poderosas no *MeuFiadim* para você *vender mais* e *evitar calote*:\n\n🛡️ *Score & Trava Automática de Limite no Fiado*\n• Cada cliente agora tem *Score de Crédito (0 a 1000)* calculado automaticamente.\n• Defina e ajuste o limite de cada cliente em 1 clique.\n• Se estourar o limite (ou tiver dívida vencida), a vitrine *trava o Fiado sozinha* e libera Pix, Cartão ou Dinheiro.\n👉 Configure na aba *Fiado → Score & Trava Automática*.\n\n🎁 *Kits & Combos com Desconto Automático*\n• Monte combos (ex.: *Combo Família*) com desconto em %, R$ ou preço fechado.\n• Aparece em destaque na sua vitrine e aplica o desconto *automaticamente* na sacola, dando baixa no estoque de cada item.\n👉 Crie seu primeiro kit na aba *Promoções*.\n\nConfira sua vitrine atualizada:\n👉 {link_loja}`,
+      },
+      {
         id: "infinitetag_novidades",
         tag: "Super Novidade",
         title: "Novo: InfiniteTag, Horários e Equipe",
