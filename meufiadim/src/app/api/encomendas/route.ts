@@ -5,6 +5,10 @@ import {
   type Encomenda,
 } from "@/lib/encomendas";
 import { canMerchantAccessSystem } from "@/lib/infinitepay";
+import {
+  DEFAULT_FIADO_CREDIT_POLICY,
+  validateFiadoPurchase,
+} from "@/lib/store-features";
 
 export const dynamic = "force-dynamic";
 
@@ -205,6 +209,7 @@ export async function POST(req: Request) {
       deliveryDate,
       dueDate,
       notes,
+      allowCreditOverride,
     } = body;
 
     // 1. Validações obrigatórias
@@ -250,6 +255,30 @@ export async function POST(req: Request) {
         { error: "Cliente não encontrado ou não pertence a esta loja." },
         { status: 404 }
       );
+    }
+
+    if (!allowCreditOverride) {
+      const creditPolicy = {
+        ...DEFAULT_FIADO_CREDIT_POLICY,
+        ...((store as any).fiado_credit_policy || {}),
+        ...(user.user_metadata?.fiado_credit_policy || {}),
+      };
+      const creditCheck = validateFiadoPurchase({
+        balance: Number(customer.balance || 0),
+        creditLimit: Number(customer.credit_limit || 0),
+        dueDate: customer.due_date || null,
+        purchaseAmount: amount,
+        policy: creditPolicy,
+      });
+      if (!creditCheck.allowed) {
+        return NextResponse.json(
+          {
+            error: creditCheck.reason || "Limite de crédito excedido.",
+            code: creditCheck.code,
+          },
+          { status: 400 }
+        );
+      }
     }
 
     // 3. Integração com o financeiro:

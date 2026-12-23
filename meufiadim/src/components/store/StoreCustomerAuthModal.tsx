@@ -25,6 +25,7 @@ export interface CustomerUser {
   phone: string;
   balance: number;
   credit_limit: number;
+  due_date?: string | null;
 }
 
 interface StoreCustomerAuthModalProps {

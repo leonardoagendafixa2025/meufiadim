@@ -167,6 +167,8 @@ export async function POST(req: Request) {
       message: "Pedido registrado com sucesso!",
       sale: result.sale,
       finalTotal: result.finalTotal,
+      comboDiscount: result.comboDiscount,
+      appliedCombos: result.appliedCombos,
       loyaltyPoints: result.loyaltyPoints,
       pixCopiaECola: result.pixCopiaECola,
       infinitePayCheckoutUrl: result.infinitePayCheckoutUrl || null,

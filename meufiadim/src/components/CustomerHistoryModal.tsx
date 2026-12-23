@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { formatBRL } from "@/lib/whatsapp";
 import type { Encomenda } from "@/lib/encomendas";
+import { evaluateCustomerCreditProfile } from "@/lib/store-features";
 
 interface Customer {
   id: string;
@@ -79,6 +80,19 @@ export function CustomerHistoryModal({
     return sales.filter((s) => s.customer_id === customer.id);
   }, [sales, customer.id]);
 
+  const creditProfile = useMemo(() => {
+    const paidEnc = customerEncomendas.filter((e) => e.status === "PAGA").length;
+    const overdueEnc = customerEncomendas.filter((e) => e.status === "ATRASADA").length;
+    return evaluateCustomerCreditProfile({
+      balance: Number(customer.balance || 0),
+      creditLimit: Number(customer.credit_limit || 0),
+      dueDate: customer.due_date || null,
+      totalSalesCount: customerSales.length,
+      paidEncomendasCount: paidEnc,
+      overdueEncomendasCount: overdueEnc,
+    });
+  }, [customer, customerSales.length, customerEncomendas]);
+
   return (
     <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
       <div className="bg-white w-full max-w-xl rounded-[32px] p-6 sm:p-7 shadow-2xl border border-slate-100 ring-1 ring-black/5 space-y-5 max-h-[92vh] overflow-y-auto">
@@ -117,13 +131,31 @@ export function CustomerHistoryModal({
               <p className="text-3xl font-extrabold text-white tracking-tight mt-0.5">
                 {formatBRL(customer.balance)}
               </p>
+              <div className="flex items-center gap-2 mt-2 flex-wrap">
+                <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-white/10 text-white border border-white/15">
+                  Score {creditProfile.score} • {creditProfile.tier}
+                </span>
+                {creditProfile.creditLimit > 0 && (
+                  <span
+                    className={`text-[10px] font-black px-2.5 py-0.5 rounded-full ${
+                      creditProfile.isOverLimit
+                        ? "bg-rose-500/20 text-rose-200 border border-rose-400/30"
+                        : "bg-emerald-500/20 text-emerald-200 border border-emerald-400/30"
+                    }`}
+                  >
+                    {creditProfile.isOverLimit
+                      ? "Limite estourado"
+                      : `Disponível: ${formatBRL(creditProfile.availableCredit ?? 0)}`}
+                  </span>
+                )}
+              </div>
             </div>
             <div className="text-right">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 Limite de Crédito
               </span>
               <p className="text-xs font-extrabold text-slate-200 mt-0.5">
-                {formatBRL(customer.credit_limit)}
+                {customer.credit_limit > 0 ? formatBRL(customer.credit_limit) : "Não definido"}
               </p>
             </div>
           </div>

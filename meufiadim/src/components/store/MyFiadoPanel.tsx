@@ -46,6 +46,13 @@ export function MyFiadoPanel({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [balance, setBalance] = useState(0);
+  const [creditLimit, setCreditLimit] = useState(0);
+  const [creditProfile, setCreditProfile] = useState<{
+    score: number;
+    tier: string;
+    availableCredit: number | null;
+    isOverLimit: boolean;
+  } | null>(null);
   const [dueDate, setDueDate] = useState<string | null>(null);
   const [hasPixKey, setHasPixKey] = useState(false);
   const [history, setHistory] = useState<FiadoHistoryItem[]>([]);
@@ -73,6 +80,8 @@ export function MyFiadoPanel({
         throw new Error(data?.error || "Não foi possível carregar seu fiado.");
       }
       setBalance(Number(data.balance || 0));
+      setCreditLimit(Number(data.creditLimit || 0));
+      setCreditProfile(data.creditProfile || null);
       setDueDate(data.dueDate || null);
       setHasPixKey(Boolean(data.hasPixKey));
       setHistory(data.history || []);
@@ -178,6 +187,35 @@ export function MyFiadoPanel({
             </span>
           )}
         </div>
+
+        {(creditLimit > 0 || creditProfile) && (
+          <div className="grid grid-cols-3 gap-2 pt-2 border-t border-amber-200/60 dark:border-amber-800/40 text-[11px]">
+            <div className="bg-white/80 dark:bg-slate-900/80 rounded-xl p-2 border border-amber-200/50">
+              <span className="text-[10px] text-slate-500 block font-semibold">Limite</span>
+              <strong className="text-slate-900 dark:text-white font-black">
+                {creditLimit > 0 ? formatBRL(creditLimit) : "Livre"}
+              </strong>
+            </div>
+            <div className="bg-white/80 dark:bg-slate-900/80 rounded-xl p-2 border border-amber-200/50">
+              <span className="text-[10px] text-slate-500 block font-semibold">Disponível</span>
+              <strong
+                className={`font-black ${
+                  creditProfile?.isOverLimit ? "text-rose-600" : "text-emerald-600"
+                }`}
+              >
+                {creditLimit > 0
+                  ? formatBRL(Math.max(0, creditLimit - balance))
+                  : "Consulte"}
+              </strong>
+            </div>
+            <div className="bg-white/80 dark:bg-slate-900/80 rounded-xl p-2 border border-amber-200/50">
+              <span className="text-[10px] text-slate-500 block font-semibold">Score</span>
+              <strong className="text-slate-900 dark:text-white font-black">
+                {creditProfile ? `${creditProfile.score} (${creditProfile.tier})` : "—"}
+              </strong>
+            </div>
+          </div>
+        )}
 
         {balance > 0 && hasPixKey && (
           <div className="pt-2 border-t border-amber-200/60 dark:border-amber-800/40 space-y-2.5">

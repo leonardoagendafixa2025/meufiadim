@@ -3,7 +3,9 @@ import { getSupabaseAdmin } from "@/lib/encomendas";
 import { canMerchantAccessSystem } from "@/lib/infinitepay";
 import {
   DEFAULT_FIADO_BILLING_CONFIG,
+  DEFAULT_FIADO_CREDIT_POLICY,
   type FiadoBillingConfig,
+  type FiadoCreditPolicy,
 } from "@/lib/store-features";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +32,10 @@ export async function GET(req: Request) {
       ...DEFAULT_FIADO_BILLING_CONFIG,
       ...(meta.fiado_billing_config || {}),
     };
+    const creditPolicy: FiadoCreditPolicy = {
+      ...DEFAULT_FIADO_CREDIT_POLICY,
+      ...(meta.fiado_credit_policy || {}),
+    };
     const lowStockThreshold =
       meta.low_stock_threshold !== undefined
         ? Number(meta.low_stock_threshold)
@@ -38,6 +44,7 @@ export async function GET(req: Request) {
     return NextResponse.json({
       ok: true,
       config,
+      creditPolicy,
       lowStockThreshold,
     });
   } catch (err: any) {
@@ -93,6 +100,22 @@ export async function POST(req: Request) {
       };
     }
 
+    if (body.creditPolicy) {
+      updatedMeta.fiado_credit_policy = {
+        enforceCreditLimit: body.creditPolicy.enforceCreditLimit !== false,
+        blockZeroLimit: Boolean(body.creditPolicy.blockZeroLimit),
+        blockOverdueFiado: Boolean(body.creditPolicy.blockOverdueFiado),
+      };
+      try {
+        await supabase
+          .from("stores")
+          .update({ fiado_credit_policy: updatedMeta.fiado_credit_policy } as any)
+          .eq("id", store.id);
+      } catch {
+        // Ignora se coluna SQL ainda não aplicada
+      }
+    }
+
     if (body.lowStockThreshold !== undefined) {
       const thresh = Math.max(0, Math.min(100, Math.round(Number(body.lowStockThreshold))));
       updatedMeta.low_stock_threshold = thresh;
@@ -117,6 +140,7 @@ export async function POST(req: Request) {
     return NextResponse.json({
       ok: true,
       config: updatedMeta.fiado_billing_config || DEFAULT_FIADO_BILLING_CONFIG,
+      creditPolicy: updatedMeta.fiado_credit_policy || DEFAULT_FIADO_CREDIT_POLICY,
       lowStockThreshold: updatedMeta.low_stock_threshold ?? 3,
     });
   } catch (err: any) {

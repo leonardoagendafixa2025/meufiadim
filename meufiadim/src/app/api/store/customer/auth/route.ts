@@ -93,7 +93,7 @@ export async function POST(req: Request) {
             password_hash: hashedPassword,
           })
           .eq("id", existingCustomer.id)
-          .select("id, store_id, name, phone, balance, credit_limit")
+          .select("id, store_id, name, phone, balance, credit_limit, due_date")
           .single();
 
         if (updateErr) {
@@ -128,7 +128,7 @@ export async function POST(req: Request) {
           balance: 0,
           credit_limit: 0,
         })
-        .select("id, store_id, name, phone, balance, credit_limit")
+        .select("id, store_id, name, phone, balance, credit_limit, due_date")
         .single();
 
       if (insertErr) {
@@ -165,7 +165,7 @@ export async function POST(req: Request) {
 
       const { data: customer, error: fetchErr } = await supabase
         .from("customers")
-        .select("id, store_id, name, phone, password_hash, balance, credit_limit")
+        .select("id, store_id, name, phone, password_hash, balance, credit_limit, due_date")
         .eq("store_id", storeId)
         .eq("phone", digits)
         .maybeSingle();
@@ -214,6 +214,7 @@ export async function POST(req: Request) {
               phone: customer.phone,
               balance: customer.balance,
               credit_limit: customer.credit_limit,
+              due_date: customer.due_date,
             },
             token,
           });
@@ -254,6 +255,7 @@ export async function POST(req: Request) {
           phone: customer.phone,
           balance: customer.balance,
           credit_limit: customer.credit_limit,
+          due_date: customer.due_date,
         },
         token,
       });
@@ -270,7 +272,7 @@ export async function POST(req: Request) {
 
       const { data: customer } = await supabase
         .from("customers")
-        .select("id, store_id, name, phone, balance, credit_limit")
+        .select("id, store_id, name, phone, balance, credit_limit, due_date")
         .eq("id", customerId)
         .eq("store_id", storeId)
         .maybeSingle();

@@ -43,6 +43,8 @@ import {
   BarChart3,
   AlertTriangle,
   BellRing,
+  Lock,
+  Pencil,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { formatBRL } from "@/lib/whatsapp";
@@ -70,6 +72,13 @@ import {
   type AdminOrderItem,
 } from "@/components/admin/MerchantOrdersTab";
 import { FiadoBillingCard } from "@/components/admin/FiadoBillingCard";
+import { FiadoCreditPolicyCard } from "@/components/admin/FiadoCreditPolicyCard";
+import {
+  DEFAULT_FIADO_CREDIT_POLICY,
+  evaluateCustomerCreditProfile,
+  validateFiadoPurchase,
+  type FiadoCreditPolicy,
+} from "@/lib/store-features";
 import { PromotionsTab } from "@/components/admin/PromotionsTab";
 import { ReportsTab } from "@/components/admin/ReportsTab";
 import { StoreAiSkillsCard } from "@/components/admin/StoreAiSkillsCard";
@@ -255,6 +264,16 @@ export default function AdminDashboardPage() {
   const [txAmount, setTxAmount] = useState("");
   const [txDueDate, setTxDueDate] = useState("");
   const [txNotifyDate, setTxNotifyDate] = useState("");
+  const [txAllowOverride, setTxAllowOverride] = useState(false);
+
+  const [creditPolicy, setCreditPolicy] = useState<FiadoCreditPolicy>(
+    DEFAULT_FIADO_CREDIT_POLICY
+  );
+  const [editLimitModal, setEditLimitModal] = useState<{
+    customer: Customer;
+    limitInput: string;
+  } | null>(null);
+  const [savingLimit, setSavingLimit] = useState(false);
 
   const [pName, setPName] = useState("");
   const [pDesc, setPDesc] = useState("");
@@ -380,6 +399,10 @@ export default function AdminDashboardPage() {
         ? Number(userMeta.low_stock_threshold)
         : 3
     );
+    setCreditPolicy({
+      ...DEFAULT_FIADO_CREDIT_POLICY,
+      ...(userMeta.fiado_credit_policy || {}),
+    });
 
     const [prodRes, custRes, salesRes] = await Promise.all([
       supabase
@@ -824,6 +847,20 @@ export default function AdminDashboardPage() {
     if (amount <= 0) return;
 
     const { customer, type } = txModal;
+    if (type === "compra" && !txAllowOverride) {
+      const creditCheck = validateFiadoPurchase({
+        balance: Number(customer.balance || 0),
+        creditLimit: Number(customer.credit_limit || 0),
+        dueDate: customer.due_date || null,
+        purchaseAmount: amount,
+        policy: creditPolicy,
+      });
+      if (!creditCheck.allowed) {
+        alert(creditCheck.reason || "Limite de fiado excedido.");
+        return;
+      }
+    }
+
     const nextBalance =
       type === "compra"
         ? Number((customer.balance + amount).toFixed(2))
@@ -864,8 +901,31 @@ export default function AdminDashboardPage() {
     setTxAmount("");
     setTxDueDate("");
     setTxNotifyDate("");
+    setTxAllowOverride(false);
     setTxModal(null);
     loadDashboard();
+  };
+
+  const handleSaveCustomerLimit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!store || !editLimitModal) return;
+    const parsedLimit = Math.max(
+      0,
+      Number((editLimitModal.limitInput || "0").replace(",", "."))
+    );
+    if (!Number.isFinite(parsedLimit)) return;
+    setSavingLimit(true);
+    try {
+      await supabase
+        .from("customers")
+        .update({ credit_limit: Number(parsedLimit.toFixed(2)) })
+        .eq("id", editLimitModal.customer.id)
+        .eq("store_id", store.id);
+      setEditLimitModal(null);
+      await loadDashboard();
+    } finally {
+      setSavingLimit(false);
+    }
   };
 
   const handleSendCharge = async (customer: Customer) => {
@@ -1557,11 +1617,47 @@ export default function AdminDashboardPage() {
               </div>
             )}
 
-            {tab === "promocoes" && <PromotionsTab />}
+            {tab === "promocoes" && <PromotionsTab products={products} />}
 
-        {tab === "fiado" && (
+        {tab === "fiado" && (() => {
+          const customerProfiles = new Map(
+            customers.map((c) => {
+              const cSalesCount = sales.filter((s) => s.customer_id === c.id).length;
+              const cPaidEnc = encomendas.filter(
+                (e) => e.customer_id === c.id && e.status === "PAGA"
+              ).length;
+              const cOverdueEnc = encomendas.filter(
+                (e) => e.customer_id === c.id && e.status === "ATRASADA"
+              ).length;
+              return [
+                c.id,
+                evaluateCustomerCreditProfile({
+                  balance: Number(c.balance || 0),
+                  creditLimit: Number(c.credit_limit || 0),
+                  dueDate: c.due_date || null,
+                  totalSalesCount: cSalesCount,
+                  paidEncomendasCount: cPaidEnc,
+                  overdueEncomendasCount: cOverdueEnc,
+                }),
+              ];
+            })
+          );
+          const overLimitCount = Array.from(customerProfiles.values()).filter(
+            (p) => p.isOverLimit || (p.creditLimit > 0 && p.usagePct >= 100)
+          ).length;
+          const overdueCount = Array.from(customerProfiles.values()).filter(
+            (p) => p.isOverdue
+          ).length;
+
+          return (
           <>
             <FiadoBillingCard />
+            <FiadoCreditPolicyCard
+              policy={creditPolicy}
+              onPolicySaved={setCreditPolicy}
+              overLimitCount={overLimitCount}
+              overdueCount={overdueCount}
+            />
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="font-extrabold text-lg text-slate-900 tracking-tight">
@@ -1601,10 +1697,14 @@ export default function AdminDashboardPage() {
             ) : (
               <div className="space-y-3.5">
                 {customers.map((c) => {
-                  const pct =
-                    c.credit_limit > 0
-                      ? Math.min(100, (c.balance / c.credit_limit) * 100)
-                      : 0;
+                  const profile = customerProfiles.get(c.id)!;
+                  const pct = profile.usagePct;
+                  const isLockedByPolicy =
+                    (creditPolicy.enforceCreditLimit &&
+                      c.credit_limit > 0 &&
+                      c.balance >= c.credit_limit) ||
+                    (creditPolicy.blockOverdueFiado && profile.isOverdue) ||
+                    (creditPolicy.blockZeroLimit && c.credit_limit <= 0);
 
                   return (
                     <div
@@ -1617,9 +1717,23 @@ export default function AdminDashboardPage() {
                             {c.name.slice(0, 2).toUpperCase()}
                           </div>
                           <div className="min-w-0">
-                            <h3 className="font-extrabold text-base text-slate-900 truncate">
-                              {c.name}
-                            </h3>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <h3 className="font-extrabold text-base text-slate-900 truncate">
+                                {c.name}
+                              </h3>
+                              <span
+                                title={profile.reasons.join(" • ")}
+                                className={`inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full border ${profile.badgeClass}`}
+                              >
+                                Score {profile.score} • {profile.tier}
+                              </span>
+                              {isLockedByPolicy && (
+                                <span className="inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-200">
+                                  <Lock className="w-2.5 h-2.5" />
+                                  Travado
+                                </span>
+                              )}
+                            </div>
                             <p className="text-xs text-slate-500 font-medium">{c.phone}</p>
                             {c.due_date && c.balance > 0 && (
                               <span
@@ -1646,9 +1760,39 @@ export default function AdminDashboardPage() {
                           >
                             {formatBRL(c.balance)}
                           </p>
-                          <p className="text-[11px] text-slate-400 font-semibold mt-0.5">
-                            Limite: {formatBRL(c.credit_limit)}
-                          </p>
+                          <div className="flex items-center justify-end gap-1 mt-0.5">
+                            <p className="text-[11px] text-slate-500 font-semibold">
+                              Limite: {c.credit_limit > 0 ? formatBRL(c.credit_limit) : "Livre"}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditLimitModal({
+                                  customer: c,
+                                  limitInput: c.credit_limit > 0 ? String(c.credit_limit) : "",
+                                })
+                              }
+                              title="Ajustar limite de crédito"
+                              className="p-1 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 transition"
+                            >
+                              <Pencil className="w-3 h-3" />
+                            </button>
+                          </div>
+                          {c.credit_limit > 0 && (
+                            <p
+                              className={`text-[10px] font-extrabold ${
+                                profile.isOverLimit
+                                  ? "text-rose-600"
+                                  : (profile.availableCredit ?? 0) <= c.credit_limit * 0.15
+                                  ? "text-amber-600"
+                                  : "text-emerald-600"
+                              }`}
+                            >
+                              {profile.isOverLimit
+                                ? `Estourou ${formatBRL(c.balance - c.credit_limit)}`
+                                : `Disponível: ${formatBRL(profile.availableCredit ?? 0)}`}
+                            </p>
+                          )}
                         </div>
                       </div>
 
@@ -1656,7 +1800,7 @@ export default function AdminDashboardPage() {
                       <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden p-0.5">
                         <div
                           className={`h-full rounded-full transition-all duration-300 ${
-                            pct >= 90 ? "bg-rose-500" : "bg-emerald-500"
+                            pct >= 90 ? "bg-rose-500" : pct >= 70 ? "bg-amber-500" : "bg-emerald-500"
                           }`}
                           style={{ width: `${pct}%` }}
                         />
@@ -1665,16 +1809,20 @@ export default function AdminDashboardPage() {
                       {/* Botões de Ação com Microinterações */}
                       <div className="grid grid-cols-4 gap-1.5 sm:gap-2 pt-1">
                         <button
-                          onClick={() => setTxModal({ customer: c, type: "compra" })}
+                          onClick={() => {
+                            setTxAllowOverride(false);
+                            setTxModal({ customer: c, type: "compra" });
+                          }}
                           className="py-2.5 px-2 bg-rose-50 hover:bg-rose-100/80 text-rose-700 border border-rose-200/60 rounded-2xl text-[11px] sm:text-xs font-extrabold flex items-center justify-center gap-1 hover:-translate-y-0.5 active:scale-[0.97] transition-all duration-150 shadow-xs"
                         >
                           <ArrowUpRight className="w-3.5 h-3.5 stroke-[2.2]" />
                           <span>Anotar</span>
                         </button>
                         <button
-                          onClick={() =>
-                            setTxModal({ customer: c, type: "pagamento" })
-                          }
+                          onClick={() => {
+                            setTxAllowOverride(false);
+                            setTxModal({ customer: c, type: "pagamento" });
+                          }}
                           className="py-2.5 px-2 bg-emerald-50 hover:bg-emerald-100/80 text-emerald-700 border border-emerald-200/60 rounded-2xl text-[11px] sm:text-xs font-extrabold flex items-center justify-center gap-1 hover:-translate-y-0.5 active:scale-[0.97] transition-all duration-150 shadow-xs"
                         >
                           <ArrowDownLeft className="w-3.5 h-3.5 stroke-[2.2]" />
@@ -1703,7 +1851,8 @@ export default function AdminDashboardPage() {
               </div>
             )}
           </>
-        )}
+          );
+        })()}
 
         {tab === "encomendas" && (
           <EncomendasTab
@@ -2759,15 +2908,108 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
             )}
+            {txModal.type === "compra" && (() => {
+              const amountVal = Number((txAmount || "0").replace(",", "."));
+              const check = validateFiadoPurchase({
+                balance: Number(txModal.customer.balance || 0),
+                creditLimit: Number(txModal.customer.credit_limit || 0),
+                dueDate: txModal.customer.due_date || null,
+                purchaseAmount: Number.isFinite(amountVal) ? amountVal : 0,
+                policy: creditPolicy,
+              });
+              if (check.allowed) return null;
+              return (
+                <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 space-y-2 text-xs">
+                  <p className="font-extrabold text-rose-800 flex items-center gap-1.5">
+                    <Lock className="w-4 h-4 shrink-0" />
+                    <span>Trava Automática Acionada</span>
+                  </p>
+                  <p className="text-rose-700 font-medium leading-snug">{check.reason}</p>
+                  <label className="flex items-center gap-2 pt-1 cursor-pointer text-rose-900 font-bold">
+                    <input
+                      type="checkbox"
+                      checked={txAllowOverride}
+                      onChange={(e) => setTxAllowOverride(e.target.checked)}
+                      className="w-4 h-4 accent-rose-600 rounded"
+                    />
+                    <span>Autorizar exceção acima do limite</span>
+                  </label>
+                </div>
+              );
+            })()}
             <button
               type="submit"
-              className={`w-full py-4 rounded-2xl font-extrabold text-white text-sm shadow-lg hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-150 ${
+              disabled={
+                txModal.type === "compra" &&
+                !txAllowOverride &&
+                !validateFiadoPurchase({
+                  balance: Number(txModal.customer.balance || 0),
+                  creditLimit: Number(txModal.customer.credit_limit || 0),
+                  dueDate: txModal.customer.due_date || null,
+                  purchaseAmount: Number((txAmount || "0").replace(",", ".")) || 0,
+                  policy: creditPolicy,
+                }).allowed
+              }
+              className={`w-full py-4 rounded-2xl font-extrabold text-white text-sm shadow-lg hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-150 disabled:opacity-45 disabled:pointer-events-none ${
                 txModal.type === "compra"
                   ? "bg-rose-600 hover:bg-rose-700 shadow-rose-600/25 hover:shadow-rose-600/40"
                   : "bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/25 hover:shadow-emerald-600/40"
               }`}
             >
               Confirmar Operação
+            </button>
+          </form>
+        </div>
+      )}
+
+      {editLimitModal && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <form
+            onSubmit={handleSaveCustomerLimit}
+            className="bg-white w-full sm:max-w-md rounded-t-[32px] sm:rounded-[32px] p-6 sm:p-7 shadow-2xl border border-slate-100 ring-1 ring-black/5 space-y-4"
+          >
+            <div className="flex justify-between items-center">
+              <div>
+                <h3 className="font-extrabold text-lg text-slate-900">
+                  Ajustar Limite de Crédito
+                </h3>
+                <p className="text-xs text-slate-500 font-medium">
+                  {editLimitModal.customer.name} • Saldo atual: {formatBRL(editLimitModal.customer.balance)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditLimitModal(null)}
+                className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-600 block">
+                Novo limite (R$) — deixe 0 para sem limite fixo
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                placeholder="Ex: 300.00"
+                value={editLimitModal.limitInput}
+                onChange={(e) =>
+                  setEditLimitModal((prev) =>
+                    prev ? { ...prev, limitInput: e.target.value } : null
+                  )
+                }
+                className="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-xl font-extrabold text-slate-900 focus:bg-white focus:border-emerald-500 focus:outline-none"
+                autoFocus
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={savingLimit}
+              className="w-full py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm transition disabled:opacity-50"
+            >
+              {savingLimit ? "Salvando..." : "Salvar Limite"}
             </button>
           </form>
         </div>

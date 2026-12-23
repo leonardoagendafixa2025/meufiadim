@@ -7,6 +7,10 @@ import {
   getStoreInfinitePayConfig,
 } from "@/lib/store-infinitepay";
 import { getAppPublicBaseUrl } from "@/lib/order-service";
+import {
+  DEFAULT_FIADO_CREDIT_POLICY,
+  evaluateCustomerCreditProfile,
+} from "@/lib/store-features";
 
 export const dynamic = "force-dynamic";
 
@@ -80,6 +84,12 @@ export async function GET(req: Request) {
       .order("created_at", { ascending: false })
       .limit(30);
 
+    let ownerMeta: Record<string, any> = {};
+    if (store.owner_id) {
+      const { data: ownerData } = await supabase.auth.admin.getUserById(store.owner_id);
+      ownerMeta = ownerData?.user?.user_metadata || {};
+    }
+
     // Lê solicitações de pagamento da tabela SQL (ou fallback em user_metadata)
     let payments: FiadoPaymentRequest[] = [];
     const { data: dbPayments, error: dbErr } = await supabase
@@ -93,11 +103,10 @@ export async function GET(req: Request) {
     if (!dbErr && Array.isArray(dbPayments)) {
       payments = dbPayments as FiadoPaymentRequest[];
     } else if (store.owner_id) {
-      const { data: ownerData } = await supabase.auth.admin.getUserById(store.owner_id);
       const metaList: FiadoPaymentRequest[] = Array.isArray(
-        ownerData?.user?.user_metadata?.fiado_payment_requests
+        ownerMeta.fiado_payment_requests
       )
-        ? ownerData!.user!.user_metadata.fiado_payment_requests
+        ? ownerMeta.fiado_payment_requests
         : [];
       payments = metaList.filter(
         (p) => p.store_id === storeId && p.customer_id === customer.id
@@ -108,6 +117,17 @@ export async function GET(req: Request) {
       .filter((p) => p.status === "pending")
       .reduce((acc, p) => acc + Number(p.amount || 0), 0);
 
+    const creditPolicy = {
+      ...DEFAULT_FIADO_CREDIT_POLICY,
+      ...(ownerMeta.fiado_credit_policy || {}),
+    };
+    const creditProfile = evaluateCustomerCreditProfile({
+      balance: Number(customer.balance || 0),
+      creditLimit: Number(customer.credit_limit || 0),
+      dueDate: customer.due_date || null,
+      totalSalesCount: (fiadoSales || []).length,
+    });
+
     return NextResponse.json({
       ok: true,
       storeName: store.name,
@@ -115,6 +135,8 @@ export async function GET(req: Request) {
       balance: Number(customer.balance || 0),
       creditLimit: Number(customer.credit_limit || 0),
       dueDate: customer.due_date || null,
+      creditPolicy,
+      creditProfile,
       pendingTotal: Number(pendingTotal.toFixed(2)),
       history: fiadoSales || [],
       payments,

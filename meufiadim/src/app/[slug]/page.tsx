@@ -42,6 +42,7 @@ import {
   Award,
   Copy,
   BellRing,
+  Gift,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { formatBRL } from "@/lib/whatsapp";
@@ -64,7 +65,16 @@ import { StoreProductCard } from "@/components/store/StoreProductCard";
 import { StoreProductModal } from "@/components/store/StoreProductModal";
 import { StoreImpactFooter } from "@/components/store/StoreImpactFooter";
 import { formatPhoneBR } from "@/lib/customer-auth";
-import { parseMagicCartParam, type LoyaltyConfig } from "@/lib/store-features";
+import {
+  DEFAULT_FIADO_CREDIT_POLICY,
+  calculateAutoComboDiscounts,
+  computeComboUnitPricing,
+  parseMagicCartParam,
+  validateFiadoPurchase,
+  type FiadoCreditPolicy,
+  type LoyaltyConfig,
+  type StoreCombo,
+} from "@/lib/store-features";
 import { isBrowserPushSupported, subscribeBrowserPush } from "@/lib/push-client";
 
 interface Store {
@@ -210,6 +220,10 @@ export default function TenantStorePage() {
   const [couponError, setCouponError] = useState<string | null>(null);
   const [validatingCoupon, setValidatingCoupon] = useState(false);
   const [loyaltyConfig, setLoyaltyConfig] = useState<LoyaltyConfig | null>(null);
+  const [combos, setCombos] = useState<StoreCombo[]>([]);
+  const [creditPolicy, setCreditPolicy] = useState<FiadoCreditPolicy>(
+    DEFAULT_FIADO_CREDIT_POLICY
+  );
   const [customerPoints, setCustomerPoints] = useState(0);
   const [redeemLoyalty, setRedeemLoyalty] = useState(false);
 
@@ -416,6 +430,8 @@ export default function TenantStorePage() {
       .then((data) => {
         if (data?.ok) {
           if (data.loyaltyConfig) setLoyaltyConfig(data.loyaltyConfig);
+          if (Array.isArray(data.combos)) setCombos(data.combos);
+          if (data.creditPolicy) setCreditPolicy(data.creditPolicy);
           if (data.customerPoints !== undefined) {
             setCustomerPoints(Number(data.customerPoints || 0));
           }
@@ -566,14 +582,72 @@ export default function TenantStorePage() {
     );
   };
 
+  const productsById = useMemo(
+    () => new Map(products.map((p) => [p.id, p])),
+    [products]
+  );
+
+  const activeCatalogCombos = useMemo(() => {
+    return combos
+      .filter((c) => c.active)
+      .map((combo) => ({
+        combo,
+        pricing: computeComboUnitPricing(combo, productsById),
+      }))
+      .filter((entry) => entry.pricing.isCompleteInCatalog && entry.pricing.savings > 0);
+  }, [combos, productsById]);
+
+  const handleAddComboToCart = (combo: StoreCombo) => {
+    const pricing = computeComboUnitPricing(combo, productsById);
+    if (!pricing.isCompleteInCatalog) return;
+    if (!pricing.allInStock) {
+      showToast("Um ou mais itens deste combo estão sem estoque suficiente.");
+      return;
+    }
+
+    setCart((prev) => {
+      const next = [...prev];
+      for (const ci of combo.items) {
+        const prod = productsById.get(ci.productId);
+        if (!prod) continue;
+        const idx = next.findIndex((i) => i.product.id === prod.id);
+        const addQty = Math.max(1, Math.round(Number(ci.qty || 1)));
+        if (idx >= 0) {
+          const desired = next[idx].qty + addQty;
+          if (prod.stock > 0 && desired > prod.stock) {
+            showToast(`Estoque máximo de ${prod.name}: ${prod.stock}`);
+            next[idx] = { ...next[idx], qty: prod.stock };
+          } else {
+            next[idx] = { ...next[idx], qty: desired };
+          }
+        } else {
+          next.push({ product: prod, qty: Math.min(addQty, prod.stock || addQty) });
+        }
+      }
+      return next;
+    });
+    showToast(`🎁 ${combo.name} adicionado! Economia de ${formatBRL(pricing.savings)}`);
+  };
+
   const totalItems = cart.reduce((acc, i) => acc + i.qty, 0);
   const subtotalPrice = cart.reduce((acc, i) => acc + i.product.price * i.qty, 0);
+  const comboCalc = useMemo(
+    () =>
+      calculateAutoComboDiscounts({
+        items: cart.map((i) => ({ productId: i.product.id, qty: i.qty, price: i.product.price })),
+        combos,
+        productsById,
+      }),
+    [cart, combos, productsById]
+  );
+  const comboDiscountAmount = comboCalc.comboDiscount;
+  const subtotalAfterCombo = Math.max(0, subtotalPrice - comboDiscountAmount);
   const deliveryCost = deliveryType === "retirada" ? 0 : calculatedFreight;
   const couponDiscountAmount = appliedCoupon
     ? Math.min(
-        subtotalPrice,
+        subtotalAfterCombo,
         appliedCoupon.discountType === "percent"
-          ? Number(((subtotalPrice * appliedCoupon.discountValue) / 100).toFixed(2))
+          ? Number(((subtotalAfterCombo * appliedCoupon.discountValue) / 100).toFixed(2))
           : appliedCoupon.discountValue
       )
     : 0;
@@ -582,16 +656,27 @@ export default function TenantStorePage() {
     loyaltyConfig?.enabled &&
     customerPoints >= loyaltyConfig.targetOrders
       ? Math.min(
-          Math.max(0, subtotalPrice - couponDiscountAmount),
+          Math.max(0, subtotalAfterCombo - couponDiscountAmount),
           loyaltyConfig.rewardAmount
         )
       : 0;
   const finalTotalPrice = Number(
     Math.max(
       0,
-      subtotalPrice - couponDiscountAmount - loyaltyDiscountAmount + deliveryCost
+      subtotalAfterCombo - couponDiscountAmount - loyaltyDiscountAmount + deliveryCost
     ).toFixed(2)
   );
+
+  const fiadoCreditCheck = useMemo(() => {
+    if (!customerUser) return null;
+    return validateFiadoPurchase({
+      balance: Number(customerUser.balance || 0),
+      creditLimit: Number(customerUser.credit_limit || 0),
+      dueDate: customerUser.due_date || null,
+      purchaseAmount: finalTotalPrice,
+      policy: creditPolicy,
+    });
+  }, [customerUser, finalTotalPrice, creditPolicy]);
 
   const handleApplyCoupon = async () => {
     const code = couponInput.trim().toUpperCase();
@@ -690,6 +775,11 @@ export default function TenantStorePage() {
     }
     if (deliveryType === "entrega" && minOrder && subtotalPrice < minOrder) {
       alert(`O pedido mínimo para entrega é de ${formatBRL(minOrder)}.`);
+      return;
+    }
+
+    if (paymentMethod === "Fiado" && fiadoCreditCheck && !fiadoCreditCheck.allowed) {
+      alert(fiadoCreditCheck.reason || "Limite de fiado excedido. Escolha outra forma de pagamento.");
       return;
     }
 
@@ -1011,6 +1101,83 @@ export default function TenantStorePage() {
         }}
         onAddToCart={(p) => addToCart(p)}
       />
+
+      {/* 5.5 KITS & COMBOS PROMOCIONAIS */}
+      {activeCatalogCombos.length > 0 && (
+        <section className="max-w-6xl mx-auto px-4 sm:px-6 mt-10 space-y-4">
+          <div className="flex items-end justify-between pb-3 border-b border-slate-300/60 dark:border-slate-800">
+            <div className="flex items-center gap-2.5">
+              <Gift className="w-6 h-6 text-purple-600 dark:text-purple-400" />
+              <h2 className="font-display font-black text-2xl sm:text-3xl text-slate-900 dark:text-white uppercase tracking-tight leading-none">
+                Kits &amp; Combos
+              </h2>
+            </div>
+            <span className="text-[11px] font-black text-purple-600 dark:text-purple-400 uppercase tracking-widest">
+              Desconto Automático
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {activeCatalogCombos.map(({ combo, pricing }) => {
+              const itemsLabel = combo.items
+                .map((ci) => `${ci.qty}x ${productsById.get(ci.productId)?.name || "Item"}`)
+                .join(" + ");
+
+              return (
+                <div
+                  key={combo.id}
+                  className="bg-white dark:bg-slate-900 rounded-[26px] p-4 sm:p-5 border border-purple-200/80 dark:border-purple-900/60 shadow-sm hover:shadow-xl hover:-translate-y-0.5 transition-all flex flex-col justify-between gap-4"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300">
+                        <Sparkles className="w-3 h-3" />
+                        Economize {formatBRL(pricing.savings)}
+                      </span>
+                      <span className="text-[11px] font-black text-emerald-600 dark:text-emerald-400">
+                        -{pricing.savingsPercent}%
+                      </span>
+                    </div>
+
+                    <h3 className="font-extrabold text-base text-slate-900 dark:text-white leading-snug">
+                      {combo.name}
+                    </h3>
+                    {combo.description && (
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {combo.description}
+                      </p>
+                    )}
+                    <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 px-3 py-2 rounded-xl border border-slate-100 dark:border-slate-800">
+                      {itemsLabel}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 pt-1">
+                    <div>
+                      <span className="text-[11px] text-slate-400 line-through block">
+                        De {formatBRL(pricing.originalPrice)}
+                      </span>
+                      <span className="font-display font-black text-2xl text-slate-900 dark:text-white leading-none">
+                        {formatBRL(pricing.comboPrice)}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={!pricing.allInStock}
+                      onClick={() => handleAddComboToCart(combo)}
+                      style={{ backgroundColor: pricing.allInStock ? brandColor : "#94A3B8" }}
+                      className="px-4 py-2.5 rounded-2xl text-white font-extrabold text-xs inline-flex items-center gap-1.5 shadow-md active:scale-95 transition disabled:opacity-60 disabled:cursor-not-allowed"
+                    >
+                      <Plus className="w-4 h-4 stroke-[2.5]" />
+                      <span>{pricing.allInStock ? "Adicionar Kit" : "Indisponível"}</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* 6. LISTAS DE PRODUTOS POR CATEGORIA (Grid Responsivo Editorial) */}
       <main className="max-w-6xl mx-auto px-4 sm:px-6 mt-12 space-y-12">
@@ -1523,12 +1690,24 @@ export default function TenantStorePage() {
                   {PAYMENT_OPTIONS.map((opt) => {
                     const Icon = opt.icon;
                     const selected = paymentMethod === opt.id;
+                    const isFiadoOpt = opt.id === "Fiado";
+                    const fiadoLocked = Boolean(
+                      isFiadoOpt && fiadoCreditCheck && !fiadoCreditCheck.allowed
+                    );
+                    const hasLimitInfo = Boolean(
+                      isFiadoOpt && customerUser && Number(customerUser.credit_limit || 0) > 0
+                    );
                     return (
                       <button
                         key={opt.id}
+                        type="button"
                         onClick={() => setPaymentMethod(opt.id)}
                         style={{
-                          borderColor: selected ? brandColor : undefined,
+                          borderColor: selected
+                            ? fiadoLocked
+                              ? "#E11D48"
+                              : brandColor
+                            : undefined,
                         }}
                         className={`p-3 rounded-2xl border-2 text-left transition-all duration-150 active:scale-[0.98] ${
                           selected
@@ -1538,25 +1717,58 @@ export default function TenantStorePage() {
                       >
                         <div className="flex items-center justify-between">
                           <Icon
-                            style={{ color: selected ? brandColor : undefined }}
+                            style={{
+                              color: selected
+                                ? fiadoLocked
+                                  ? "#E11D48"
+                                  : brandColor
+                                : undefined,
+                            }}
                             className={`w-5 h-5 stroke-[2] ${
                               selected ? "" : "text-slate-400"
                             }`}
                           />
-                          {opt.highlight && (
+                          {fiadoLocked ? (
+                            <span className="text-[9px] font-black bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full border border-rose-200 inline-flex items-center gap-0.5">
+                              <Lock className="w-2.5 h-2.5" />
+                              Travado
+                            </span>
+                          ) : opt.highlight ? (
                             <span className="text-[9px] font-black bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 px-2 py-0.5 rounded-full border border-amber-200">
                               Popular
                             </span>
-                          )}
+                          ) : null}
                         </div>
                         <p className="font-black text-xs sm:text-sm text-slate-900 dark:text-white mt-1.5">
                           {opt.label}
                         </p>
-                        <p className="text-[10px] text-slate-400 font-medium">{opt.desc}</p>
+                        <p className="text-[10px] text-slate-400 font-medium">
+                          {hasLimitInfo
+                            ? `Disp: ${formatBRL(
+                                Math.max(
+                                  0,
+                                  Number(customerUser!.credit_limit) -
+                                    Number(customerUser!.balance || 0)
+                                )
+                              )}`
+                            : opt.desc}
+                        </p>
                       </button>
                     );
                   })}
                 </div>
+
+                {paymentMethod === "Fiado" &&
+                  fiadoCreditCheck &&
+                  !fiadoCreditCheck.allowed && (
+                    <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 space-y-1">
+                      <p className="font-extrabold flex items-center gap-1.5">
+                        <Lock className="w-3.5 h-3.5 shrink-0" />
+                        <span>Fiado indisponível para este pedido</span>
+                      </p>
+                      <p className="text-[11px] leading-snug">{fiadoCreditCheck.reason}</p>
+                    </div>
+                  )}
               </div>
 
               {/* Cupom de Desconto & Fidelidade */}
@@ -1660,6 +1872,18 @@ export default function TenantStorePage() {
                       : formatBRL(deliveryCost)}
                   </span>
                 </div>
+                {comboDiscountAmount > 0 && (
+                  <div className="flex justify-between text-purple-600 dark:text-purple-400 font-bold">
+                    <span>
+                      Desconto Kit/Combo (
+                      {comboCalc.appliedCombos
+                        .map((c) => `${c.count > 1 ? `${c.count}x ` : ""}${c.comboName}`)
+                        .join(", ")}
+                      )
+                    </span>
+                    <span>-{formatBRL(comboDiscountAmount)}</span>
+                  </div>
+                )}
                 {couponDiscountAmount > 0 && (
                   <div className="flex justify-between text-emerald-600 font-bold">
                     <span>Desconto Cupom ({appliedCoupon?.code})</span>
@@ -1683,8 +1907,21 @@ export default function TenantStorePage() {
               {customerUser ? (
                 <button
                   onClick={handleWhatsAppCheckout}
-                  disabled={!isOpen || cart.length === 0 || submittingOrder}
-                  style={{ backgroundColor: isOpen ? brandColor : "#94A3B8" }}
+                  disabled={
+                    !isOpen ||
+                    cart.length === 0 ||
+                    submittingOrder ||
+                    (paymentMethod === "Fiado" &&
+                      Boolean(fiadoCreditCheck && !fiadoCreditCheck.allowed))
+                  }
+                  style={{
+                    backgroundColor:
+                      !isOpen ||
+                      (paymentMethod === "Fiado" &&
+                        Boolean(fiadoCreditCheck && !fiadoCreditCheck.allowed))
+                        ? "#94A3B8"
+                        : brandColor,
+                  }}
                   className={`w-full hover:opacity-95 hover:shadow-xl active:scale-[0.98] text-white py-4 px-4 rounded-2xl font-black text-sm sm:text-base shadow-lg shadow-black/15 flex items-center justify-center gap-2.5 transition-all duration-150 ${
                     !isOpen || cart.length === 0 || submittingOrder ? "cursor-not-allowed opacity-60 shadow-none" : ""
                   }`}

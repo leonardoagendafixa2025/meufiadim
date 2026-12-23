@@ -9,9 +9,15 @@ import {
   getStoreInfinitePayConfig,
 } from "@/lib/store-infinitepay";
 import {
+  DEFAULT_FIADO_CREDIT_POLICY,
   DEFAULT_LOYALTY_CONFIG,
+  calculateAutoComboDiscounts,
   computeOrderDiscounts,
+  validateFiadoPurchase,
+  type AppliedComboSummary,
+  type FiadoCreditPolicy,
   type LoyaltyConfig,
+  type StoreCombo,
   type StoreCoupon,
 } from "@/lib/store-features";
 
@@ -79,6 +85,8 @@ export type CreateCustomerOrderResult =
       finalTotal: number;
       subtotal: number;
       freightFee: number;
+      comboDiscount: number;
+      appliedCombos: AppliedComboSummary[];
       discountTotal: number;
       loyaltyPoints: number;
       pixCopiaECola: string | null;
@@ -239,9 +247,43 @@ export async function createCustomerOrderCore(
     authoritativeItemsSubtotal = Number(authoritativeItemsSubtotal.toFixed(2));
   }
 
-  // 4. Cupons e Fidelidade no servidor
+  // 4. Kits / Combos, Cupons e Fidelidade no servidor
   const parsedFreight =
     deliveryType === "retirada" ? 0 : Math.max(0, Number(freightFee || 0));
+
+  let combos: StoreCombo[] = Array.isArray(ownerMeta.store_combos)
+    ? ownerMeta.store_combos
+    : [];
+  const { data: dbCombos, error: dbCombosErr } = await supabase
+    .from("store_combos")
+    .select("*")
+    .eq("store_id", storeId)
+    .eq("active", true);
+
+  if (!dbCombosErr && dbCombos && dbCombos.length > 0) {
+    combos = dbCombos.map((cb: any) => ({
+      id: cb.id,
+      name: cb.name,
+      description: cb.description || "",
+      items: Array.isArray(cb.items) ? cb.items : [],
+      discountType: cb.discount_type,
+      discountValue: Number(cb.discount_value || 0),
+      active: Boolean(cb.active),
+      imageUrl: cb.image_url || null,
+      createdAt: cb.created_at,
+    }));
+  }
+
+  const comboCalc = calculateAutoComboDiscounts({
+    items: normalizedItems.map((i) => ({
+      productId: i.id,
+      qty: i.qty,
+      price: i.price,
+    })),
+    combos,
+    productsById: storeProductsById,
+  });
+
   let coupons: StoreCoupon[] = ownerMeta.store_coupons || [];
   const { data: dbCoupons, error: dbCouponsErr } = await supabase
     .from("store_coupons")
@@ -294,6 +336,7 @@ export async function createCustomerOrderCore(
   const discountCalc = computeOrderDiscounts({
     subtotal: effectiveSubtotal,
     freightFee: parsedFreight,
+    comboDiscount: comboCalc.comboDiscount,
     coupon: matchedCoupon,
     loyaltyConfig,
     customerPoints: currentPoints,
@@ -308,6 +351,30 @@ export async function createCustomerOrderCore(
     authoritativeItemsSubtotal > 0 || discountCalc.totalDiscount > 0
       ? discountCalc.finalTotal
       : Number(Number(totalAmount || 0).toFixed(2));
+
+  // 4.1 Trava automática de limite de crédito / inadimplência no Fiado
+  const isFiado = String(paymentMethod).toLowerCase().includes("fiado");
+  if (isFiado) {
+    const creditPolicy: FiadoCreditPolicy = {
+      ...DEFAULT_FIADO_CREDIT_POLICY,
+      ...(store.fiado_credit_policy || {}),
+      ...(ownerMeta.fiado_credit_policy || {}),
+    };
+    const creditCheck = validateFiadoPurchase({
+      balance: Number(customer.balance || 0),
+      creditLimit: Number(customer.credit_limit || 0),
+      dueDate: customer.due_date || null,
+      purchaseAmount: parsedTotal,
+      policy: creditPolicy,
+    });
+    if (!creditCheck.allowed) {
+      return {
+        ok: false,
+        status: 400,
+        error: creditCheck.reason || "Limite de fiado excedido.",
+      };
+    }
+  }
 
   const commissionRate = Number(store.commission_rate || 5.0);
   const commissionAmount = Number(((parsedTotal * commissionRate) / 100).toFixed(2));
@@ -339,6 +406,8 @@ export async function createCustomerOrderCore(
     notes: notes ? String(notes).trim() : null,
     coupon_code: discountCalc.appliedCouponCode,
     discount_amount: discountCalc.couponDiscount,
+    combo_discount: discountCalc.comboDiscount,
+    applied_combos: comboCalc.appliedCombos.length > 0 ? comboCalc.appliedCombos : null,
     loyalty_points_earned: pointsEarned,
     loyalty_reward_used: discountCalc.loyaltyRewardUsed,
   };
@@ -412,7 +481,6 @@ export async function createCustomerOrderCore(
   }
 
   // 7. Atualizar saldo Fiado e pontos de fidelidade
-  const isFiado = String(paymentMethod).toLowerCase().includes("fiado");
   const nextBalance = isFiado
     ? Number((Number(customer.balance || 0) + parsedTotal).toFixed(2))
     : Number(customer.balance || 0);
@@ -448,6 +516,8 @@ export async function createCustomerOrderCore(
         notes: notes ? String(notes).trim() : null,
         coupon_code: discountCalc.appliedCouponCode,
         discount_amount: discountCalc.couponDiscount,
+        combo_discount: discountCalc.comboDiscount,
+        applied_combos: comboCalc.appliedCombos,
         loyalty_reward_used: discountCalc.loyaltyRewardUsed,
       },
     };
@@ -567,6 +637,11 @@ export async function createCustomerOrderCore(
           : `Taxa de Entrega: ${formatBRL(parsedFreight)}`,
       ];
 
+      if (discountCalc.comboDiscount > 0) {
+        merchantLines.push(
+          `🎁 Desconto Kit/Combo: -${formatBRL(discountCalc.comboDiscount)}`
+        );
+      }
       if (discountCalc.couponDiscount > 0) {
         merchantLines.push(
           `🏷️ Cupom ${discountCalc.appliedCouponCode}: -${formatBRL(discountCalc.couponDiscount)}`
@@ -682,6 +757,8 @@ export async function createCustomerOrderCore(
     finalTotal: parsedTotal,
     subtotal: discountCalc.subtotal,
     freightFee: parsedFreight,
+    comboDiscount: discountCalc.comboDiscount,
+    appliedCombos: comboCalc.appliedCombos,
     discountTotal: discountCalc.totalDiscount,
     loyaltyPoints: nextPoints,
     pixCopiaECola,
