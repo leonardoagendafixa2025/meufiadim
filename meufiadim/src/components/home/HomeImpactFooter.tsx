@@ -14,7 +14,7 @@ export function HomeImpactFooter() {
           <div className="space-y-3 max-w-lg">
             <span className="inline-flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-white/60">
               <span className="w-2 h-2 rounded-full bg-[#DDF550] animate-pulse" />
-              R$ 0 de mensalidade • 10% só quando vender
+              R$ 0 de mensalidade • Taxa de 0% a 5% (teto R$ 299/mês)
             </span>
 
             <h3 className="leading-[0.94]">

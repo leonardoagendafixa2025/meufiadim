@@ -70,8 +70,8 @@ const SLIDES = [
     title: "Cada pedido avisado",
     italic: "em tempo real.",
     desc: "Avance etapas com 1 clique (Preparo → Saiu p/ entrega → Entregue). O cliente acompanha na tela e recebe alerta no WhatsApp.",
-    statValue: "10%",
-    statLabel: "só quando você vender",
+    statValue: "0%–5%",
+    statLabel: "taxa cai conforme você vende",
     palette: EDITORIAL_PALETTES[2], // Mango
     icon: Bike,
   },
@@ -206,7 +206,7 @@ export function HomeShowcaseHero({ isDark }: HomeShowcaseHeroProps) {
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <Check className="w-3.5 h-3.5 text-[#DDF550] stroke-[3]" />
-                  10% só quando vender
+                  0% a 5% (teto R$ 299/mês)
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <Check className="w-3.5 h-3.5 text-[#DDF550] stroke-[3]" />
