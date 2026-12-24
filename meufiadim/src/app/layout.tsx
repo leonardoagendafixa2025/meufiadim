@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter, Barlow_Condensed, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import { PWAInstallPrompt } from "@/components/PWAInstallPrompt";
+import { getSiteUrl } from "@/lib/site-url";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const barlowCondensed = Barlow_Condensed({
@@ -16,10 +17,61 @@ const playfairDisplay = Playfair_Display({
   variable: "--font-editorial",
 });
 
+const siteUrl = getSiteUrl();
+const defaultTitle =
+  "meufiadim — Vitrine Online, Fiado Digital & Cobrança no WhatsApp";
+const defaultDescription =
+  "Crie sua vitrine grátis, personalize com sua marca, controle seu caderninho de fiado e cobre no WhatsApp com Pix Copia e Cola direto na sua conta.";
+
 export const metadata: Metadata = {
-  title: "meufiadim — Compre Agora, Pague Depois!",
-  description:
-    "Crie sua vitrine grátis, personalize com sua marca, controle seu caderninho de fiado e cobre no WhatsApp com Pix Copia e Cola.",
+  metadataBase: new URL(siteUrl),
+  title: {
+    default: defaultTitle,
+    template: "%s | meufiadim",
+  },
+  description: defaultDescription,
+  keywords: [
+    "fiado digital",
+    "caderninho de fiado",
+    "vitrine online grátis",
+    "cobrança automática whatsapp",
+    "pix copia e cola",
+    "controle de clientes",
+    "comércio local",
+    "sistema para mercadinho",
+    "delivery bairro",
+    "meufiadim",
+  ],
+  authors: [{ name: "meufiadim" }],
+  creator: "meufiadim",
+  publisher: "meufiadim",
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    locale: "pt_BR",
+    url: siteUrl,
+    siteName: "meufiadim",
+    title: defaultTitle,
+    description: defaultDescription,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: defaultTitle,
+    description: defaultDescription,
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
+  },
   manifest: "/manifest.json",
   icons: {
     icon: "/logo.png",

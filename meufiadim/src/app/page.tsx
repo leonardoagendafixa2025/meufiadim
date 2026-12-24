@@ -29,6 +29,11 @@ import { HomeImpactFooter } from "@/components/home/HomeImpactFooter";
 import { NearbyStoresSection } from "@/components/home/NearbyStoresSection";
 import { NearbyOffersStrip } from "@/components/home/NearbyOffersStrip";
 import { EDITORIAL_PALETTES } from "@/lib/store-palette";
+import {
+  COMMISSION_TIERS,
+  MONTHLY_FEE_CAP,
+  calculateProgressiveCommission,
+} from "@/lib/pricing";
 
 const THEME_KEY = "meufiadim_home_theme";
 
@@ -109,7 +114,7 @@ export default function LandingPage() {
     },
     {
       q: "Existe mensalidade fixa ou taxa de adesão?",
-      a: "Zero mensalidade fixa! Você não paga nada para criar sua loja, subir produtos, usar IA, cupons ou relatórios. Cobramos apenas 10% sobre as vendas registradas na plataforma — se não vender, não paga nada.",
+      a: `Zero mensalidade fixa! Até R$ 1.000/mês vendidos você paga 0% (grátis). Depois a taxa é progressiva e diminui conforme você vende: 5% (de R$ 1.001 a R$ 3.000), 3,5% (de R$ 3.001 a R$ 7.000) e 2% (acima de R$ 7.000), com teto máximo de R$ ${MONTHLY_FEE_CAP}/mês.`,
     },
     {
       q: "Funciona no celular sem precisar baixar nada?",
@@ -119,7 +124,8 @@ export default function LandingPage() {
 
   const recuperacaoEstimada = Math.round(fiadoMensal * 0.94);
   const horasEconomizadas = Math.round((fiadoMensal / 300) * 1.8);
-  const taxaPlataforma = Math.round(fiadoMensal * 0.1);
+  const commissionInfo = calculateProgressiveCommission(fiadoMensal);
+  const taxaPlataforma = commissionInfo.feeAmount;
 
   return (
     <div
@@ -277,11 +283,11 @@ export default function LandingPage() {
               </p>
             </div>
             <div className="pt-4 md:pt-0">
-              <p className="font-display font-black text-5xl sm:text-6xl text-[#F472B6] tracking-tight leading-none">
-                10%
+              <p className="font-display font-black text-4xl sm:text-5xl text-[#F472B6] tracking-tight leading-none">
+                0%–5%
               </p>
               <p className="text-xs sm:text-sm text-white/65 mt-2 font-medium">
-                Apenas sobre as vendas que você fechar
+                Taxa que cai quanto mais você vende (teto R$ {MONTHLY_FEE_CAP})
               </p>
             </div>
             <div className="pt-4 md:pt-0">
@@ -603,7 +609,7 @@ export default function LandingPage() {
         </section>
 
         {/* ========================================================================= */}
-        {/* 8. SIMULADOR DE GANHOS E RECUPERAÇÃO (10%)                                */}
+        {/* 8. SIMULADOR DE GANHOS E RECUPERAÇÃO (TAXA PROGRESSIVA)                  */}
         {/* ========================================================================= */}
         <section
           id="simulador"
@@ -680,13 +686,17 @@ export default function LandingPage() {
 
             <div className="bg-[#F5F3EE] dark:bg-slate-950 border border-slate-200/70 dark:border-white/10 rounded-[24px] p-5 space-y-1">
               <p className="text-[11px] text-slate-600 dark:text-slate-400 font-black uppercase tracking-wider">
-                Comissão (10%)
+                {commissionInfo.hitCap
+                  ? `Teto Máximo Aplicado`
+                  : `Taxa Progressiva (${commissionInfo.rateLabel})`}
               </p>
               <p className="font-display font-black text-4xl text-slate-900 dark:text-white leading-none pt-1">
                 R$ {taxaPlataforma.toLocaleString("pt-BR")}
               </p>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 pt-1">
-                R$ 0 de mensalidade fixa — só sobre vendas
+                {commissionInfo.hitCap
+                  ? `Você bateu o teto de R$ ${MONTHLY_FEE_CAP}/mês — acima disso é grátis`
+                  : `R$ 0 mensalidade • teto de R$ ${MONTHLY_FEE_CAP}/mês`}
               </p>
             </div>
           </div>
@@ -842,7 +852,7 @@ export default function LandingPage() {
         </section>
 
         {/* ========================================================================= */}
-        {/* 11. PREÇO TRANSPARENTE (R$ 0 + 10%)                                       */}
+        {/* 11. PREÇO TRANSPARENTE (R$ 0 + TAXA PROGRESSIVA COM TETO)                 */}
         {/* ========================================================================= */}
         <section id="precos" className="scroll-mt-24 max-w-3xl mx-auto text-center space-y-8">
           <div className="space-y-3">
@@ -894,8 +904,27 @@ export default function LandingPage() {
               </div>
               <p className="text-sm text-[#DDF550] font-extrabold mt-2 flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-[#DDF550] animate-pulse" />
-                Apenas 10% sobre as vendas registradas na plataforma
+                Taxa progressiva de 0% a 5% — nunca passa de R$ {MONTHLY_FEE_CAP}/mês
               </p>
+            </div>
+
+            <div className="relative z-10 grid sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2">
+              {COMMISSION_TIERS.map((tier) => (
+                <div
+                  key={tier.id}
+                  className="rounded-2xl bg-black/20 border border-white/15 p-3.5 flex flex-col justify-between"
+                >
+                  <p className="text-[10px] font-black uppercase tracking-wider text-white/75">
+                    {tier.rangeLabel}
+                  </p>
+                  <p className="font-display font-black text-3xl text-[#DDF550] leading-none my-1.5">
+                    {tier.rateLabel}
+                  </p>
+                  <p className="text-[11px] font-medium text-white/80">
+                    {tier.note}
+                  </p>
+                </div>
+              ))}
             </div>
 
             <div className="relative z-10 grid sm:grid-cols-2 gap-3.5 pt-5 border-t border-white/15 text-sm font-semibold text-white/95">
